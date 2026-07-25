@@ -1,0 +1,30 @@
+---
+- name: Setup & Provision Production Server for GrocerEase v2
+  hosts: webservers
+  become: yes
+
+  vars:
+    app_directory: /var/www/grocerease-v2
+
+  roles:
+    - security
+    - docker
+
+  tasks:
+    - name: Ensure application deployment directory exists
+      file:
+        path: "{{ app_directory }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0755'
+
+    - name: Install system tools
+      apt:
+        name:
+          - git
+          - htop
+          - unzip
+          - curl
+        state: present
+        update_cache: yes

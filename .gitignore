@@ -27,3 +27,11 @@ Homestead.yaml
 Thumbs.db
 .vercel
 .output
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfvars
+!terraform.tfvars.example
+

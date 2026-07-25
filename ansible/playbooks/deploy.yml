@@ -1,0 +1,49 @@
+---
+- name: Deploy GrocerEase v2 Application via Docker Compose
+  hosts: webservers
+  become: yes
+
+  vars:
+    app_directory: /var/www/grocerease-v2
+    git_repo: "https://github.com/Rabin-Mishra/ProjectBackend.git"
+    git_branch: "main"
+
+  tasks:
+    - name: Checkout or update latest application codebase
+      git:
+        repo: "{{ git_repo }}"
+        dest: "{{ app_directory }}"
+        version: "{{ git_branch }}"
+        force: yes
+
+    - name: Copy production .env configuration if present
+      copy:
+        src: "../templates/production.env"
+        dest: "{{ app_directory }}/.env"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0600'
+      ignore_errors: yes
+
+    - name: Pull and build Docker container images
+      command:
+        cmd: docker compose build --pull
+        chdir: "{{ app_directory }}"
+
+    - name: Start Docker Compose services in background
+      command:
+        cmd: docker compose up -d --remove-orphans
+        chdir: "{{ app_directory }}"
+
+    - name: Prune obsolete unused Docker images
+      command:
+        cmd: docker image prune -f
+
+    - name: Verify application HTTP response status
+      uri:
+        url: "http://localhost:80/"
+        status_code: 200
+      register: result
+      until: result.status == 200
+      retries: 5
+      delay: 5

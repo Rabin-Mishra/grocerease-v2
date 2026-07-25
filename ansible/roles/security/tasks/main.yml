@@ -1,0 +1,37 @@
+---
+- name: Install UFW Firewall and Fail2ban
+  apt:
+    name:
+      - ufw
+      - fail2ban
+    state: present
+    update_cache: yes
+
+- name: Allow SSH traffic on UFW
+  ufw:
+    rule: allow
+    port: '22'
+    proto: tcp
+
+- name: Allow HTTP traffic on UFW
+  ufw:
+    rule: allow
+    port: '80'
+    proto: tcp
+
+- name: Allow HTTPS traffic on UFW
+  ufw:
+    rule: allow
+    port: '443'
+    proto: tcp
+
+- name: Enable UFW firewall with default deny policy
+  ufw:
+    state: enabled
+    policy: deny
+
+- name: Ensure Fail2ban service is enabled and started
+  systemd:
+    name: fail2ban
+    state: started
+    enabled: yes
