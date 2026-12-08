@@ -51,6 +51,11 @@ class PaymentController extends Controller
                 ->where('provider', 'esewa')
                 ->first();
 
+            // A callback may only settle the logged-in user's own order.
+            if ($payment && !$this->ownsPayment($payment)) {
+                return redirect()->route('orders.index')->with('error', 'Payment verification failed.');
+            }
+
             if ($payment && $payment->status !== 'completed') {
                 // The signed amount must equal what we asked the customer to pay.
                 if ($this->toPaisa($decodedData['total_amount'] ?? null) !== $this->toPaisa($payment->amount)) {
@@ -124,6 +129,11 @@ class PaymentController extends Controller
             return redirect()->route('orders.index')->with('error', 'Payment record not found.');
         }
 
+        // A callback may only settle the logged-in user's own order.
+        if (!$this->ownsPayment($payment)) {
+            return redirect()->route('orders.index')->with('error', 'Payment verification failed.');
+        }
+
         $lookup = $this->paymentService->verifyKhalti($pidx);
 
         // Khalti reports total_amount in paisa; it must equal the stored amount x 100.
@@ -156,6 +166,20 @@ class PaymentController extends Controller
 
         return redirect()->route('orders.show', ['order' => $payment->order_id, 'failed' => 1])
             ->with('error', 'Payment verification failed.');
+    }
+
+    /**
+     * True when the payment's order belongs to the authenticated user.
+     * IDs are compared as integers so a string/int driver difference
+     * cannot cause a false mismatch (or a false match).
+     */
+    private function ownsPayment(Payment $payment): bool
+    {
+        $order = $payment->order;
+
+        return $order !== null
+            && auth()->check()
+            && (int) $order->user_id === (int) auth()->id();
     }
 
     /**

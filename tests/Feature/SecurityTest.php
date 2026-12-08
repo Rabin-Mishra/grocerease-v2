@@ -170,6 +170,24 @@ class SecurityTest extends TestCase
         $this->assertNotNull($payment->fresh()->verified_at);
     }
 
+    public function test_valid_esewa_callback_for_another_users_order_does_not_mark_it_paid(): void
+    {
+        [, $order, $payment] = $this->pendingEsewaOrder('650.00');
+        $otherUser = User::factory()->create();
+        Http::fake([self::ESEWA_STATUS_URL => Http::response(['status' => 'COMPLETE'], 200)]);
+
+        // Correct signature, matching amount, status COMPLETE — but sent by a different user.
+        $data = $this->signEsewa($this->esewaCallbackData($payment->transaction_id, '650.0'));
+
+        $this->actingAs($otherUser)->get('/payment/esewa/success?data=' . urlencode(base64_encode(json_encode($data))))
+            ->assertRedirect(route('orders.index'))
+            ->assertSessionHas('error');
+
+        $this->assertSame('pending', $order->fresh()->payment_status);
+        $this->assertSame('pending', $payment->fresh()->status);
+        $this->assertNull($payment->fresh()->verified_at);
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────────────
 
     /**
