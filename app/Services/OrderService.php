@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Cart;
+use App\Models\Product;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Exception;
@@ -21,19 +22,26 @@ class OrderService
     public function placeOrder(User $user, Cart $cart, array $checkoutData): Order
     {
         return DB::transaction(function () use ($user, $cart, $checkoutData) {
-            $cart->load('items.product');
+            $cart->load('items');
 
             if ($cart->items->isEmpty()) {
                 throw new Exception('Cart is empty');
             }
 
+            // Lock every product row in the cart (SELECT ... FOR UPDATE) for the rest
+            // of this transaction, so concurrent checkouts cannot both read the same
+            // stock value and oversell. Rows are locked in id order to avoid deadlocks.
+            $lockedProducts = Product::whereIn('id', $cart->items->pluck('product_id'))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
             $subtotal = 0;
 
             foreach ($cart->items as $item) {
-                $product = $item->product;
-                
-                // We use sharedLock or lockForUpdate in a real highly concurrent system, 
-                // but checking current stock within transaction is usually enough for simple apps
+                $product = $lockedProducts->get($item->product_id);
+
                 if (!$product || $product->stock_quantity < $item->quantity) {
                     $title = $product->title ?? 'Unknown Product';
                     $stock = $product->stock_quantity ?? 0;
@@ -58,7 +66,7 @@ class OrderService
             ]);
 
             foreach ($cart->items as $item) {
-                $product = $item->product;
+                $product = $lockedProducts->get($item->product_id);
 
                 OrderItem::create([
                     'order_id' => $order->id,
