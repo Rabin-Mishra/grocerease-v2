@@ -47,9 +47,21 @@ class PaymentController extends Controller
 
         if ($decodedData) {
             $transactionUuid = $decodedData['transaction_uuid'];
-            $payment = Payment::where('transaction_id', $transactionUuid)->first();
+            $payment = Payment::where('transaction_id', $transactionUuid)
+                ->where('provider', 'esewa')
+                ->first();
 
             if ($payment && $payment->status !== 'completed') {
+                // The signed amount must equal what we asked the customer to pay.
+                if ($this->toPaisa($decodedData['total_amount'] ?? null) !== $this->toPaisa($payment->amount)) {
+                    $payment->update([
+                        'status' => 'failed',
+                        'provider_response' => $decodedData,
+                    ]);
+
+                    return redirect()->route('orders.index')->with('error', 'Payment verification failed.');
+                }
+
                 $payment->update([
                     'status' => 'completed',
                     'provider_response' => $decodedData,
@@ -107,14 +119,20 @@ class PaymentController extends Controller
             return redirect()->route('orders.index')->with('error', 'Invalid Khalti response.');
         }
 
-        $payment = Payment::where('transaction_id', $pidx)->first();
+        $payment = Payment::where('transaction_id', $pidx)->where('provider', 'khalti')->first();
         if (!$payment) {
             return redirect()->route('orders.index')->with('error', 'Payment record not found.');
         }
 
-        $isValid = $this->paymentService->verifyKhalti($pidx);
+        $lookup = $this->paymentService->verifyKhalti($pidx);
 
-        if ($isValid) {
+        // Khalti reports total_amount in paisa; it must equal the stored amount x 100.
+        $amountMatches = $lookup !== null
+            && isset($lookup['total_amount'])
+            && is_numeric($lookup['total_amount'])
+            && (int) $lookup['total_amount'] === $this->toPaisa($payment->amount);
+
+        if ($amountMatches) {
             if ($payment->status !== 'completed') {
                 $payment->update([
                     'status' => 'completed',
@@ -131,8 +149,30 @@ class PaymentController extends Controller
                 ->with('success', 'Payment successful!');
         }
 
-        $payment->update(['status' => 'failed', 'provider_response' => $request->all()]);
+        // Never downgrade a payment that was already verified.
+        if ($payment->status !== 'completed') {
+            $payment->update(['status' => 'failed', 'provider_response' => $request->all()]);
+        }
+
         return redirect()->route('orders.show', ['order' => $payment->order_id, 'failed' => 1])
             ->with('error', 'Payment verification failed.');
+    }
+
+    /**
+     * Convert a rupee amount (e.g. "1,150.0" or 1150) to integer paisa, so
+     * amounts are compared exactly at 2-decimal precision. Returns null for
+     * anything that is not a number, which never equals a stored amount.
+     */
+    private function toPaisa(mixed $amount): ?int
+    {
+        if (is_string($amount)) {
+            $amount = str_replace(',', '', trim($amount));
+        }
+
+        if (!is_numeric($amount)) {
+            return null;
+        }
+
+        return (int) round(((float) $amount) * 100);
     }
 }
