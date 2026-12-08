@@ -35,3 +35,4 @@ Thumbs.db
 *.tfvars
 !terraform.tfvars.example
 
+.claude/
