@@ -29,6 +29,8 @@ class SecurityTest extends TestCase
     /** Test-only key; never a real merchant secret. */
     private const ESEWA_TEST_SECRET = 'test-only-esewa-secret';
 
+    private const KHALTI_LOOKUP_URL = 'https://a.khalti.com/api/v2/epayment/lookup/';
+
     private const ESEWA_STATUS_URL = 'https://rc-epay.esewa.com.np/api/epay/transaction/status/*';
 
     protected function setUp(): void
@@ -39,6 +41,8 @@ class SecurityTest extends TestCase
             'services.esewa.product_code' => 'EPAYTEST',
             'services.esewa.secret_key' => self::ESEWA_TEST_SECRET,
             'services.esewa.payment_url' => 'https://rc-epay.esewa.com.np/api/epay/main/v2/form',
+            'services.khalti.secret_key' => 'test-only-khalti-secret',
+            'services.khalti.verify_url' => self::KHALTI_LOOKUP_URL,
         ]);
 
         // Any HTTP call that a test has not explicitly faked fails the test.
@@ -188,12 +192,78 @@ class SecurityTest extends TestCase
         $this->assertNull($payment->fresh()->verified_at);
     }
 
+    // ── Khalti verification ─────────────────────────────────────────────────
+
+    public function test_khalti_completed_lookup_with_correct_amount_marks_order_paid(): void
+    {
+        [$user, $order, $payment] = $this->pendingKhaltiOrder('650.00');
+        Http::fake([self::KHALTI_LOOKUP_URL => Http::response([
+            'pidx' => $payment->transaction_id,
+            'total_amount' => 65000, // paisa
+            'status' => 'Completed',
+        ], 200)]);
+
+        $this->actingAs($user)->get('/payment/khalti/success?pidx=' . $payment->transaction_id)
+            ->assertRedirect(route('orders.show', ['order' => $order->id, 'paid' => 1]));
+
+        Http::assertSent(fn ($request) => $request->url() === self::KHALTI_LOOKUP_URL
+            && $request['pidx'] === $payment->transaction_id);
+
+        $this->assertSame('paid', $order->fresh()->payment_status);
+        $this->assertSame('completed', $payment->fresh()->status);
+    }
+
+    public function test_khalti_completed_lookup_with_wrong_amount_does_not_mark_order_paid(): void
+    {
+        [$user, $order, $payment] = $this->pendingKhaltiOrder('650.00');
+        Http::fake([self::KHALTI_LOOKUP_URL => Http::response([
+            'pidx' => $payment->transaction_id,
+            'total_amount' => 100, // Rs 1 instead of Rs 650
+            'status' => 'Completed',
+        ], 200)]);
+
+        $this->actingAs($user)->get('/payment/khalti/success?pidx=' . $payment->transaction_id)
+            ->assertRedirect(route('orders.show', ['order' => $order->id, 'failed' => 1]));
+
+        $this->assertSame('pending', $order->fresh()->payment_status);
+        $this->assertSame('failed', $payment->fresh()->status);
+    }
+
+    public function test_khalti_lookup_http_error_does_not_mark_order_paid(): void
+    {
+        [$user, $order, $payment] = $this->pendingKhaltiOrder('650.00');
+        Http::fake([self::KHALTI_LOOKUP_URL => Http::response('Server Error', 500)]);
+
+        $this->actingAs($user)->get('/payment/khalti/success?pidx=' . $payment->transaction_id)
+            ->assertRedirect(route('orders.show', ['order' => $order->id, 'failed' => 1]));
+
+        Http::assertSentCount(1);
+        $this->assertSame('pending', $order->fresh()->payment_status);
+        $this->assertSame('failed', $payment->fresh()->status);
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────────────
 
     /**
      * @return array{0: User, 1: Order, 2: Payment}
      */
     private function pendingEsewaOrder(string $total): array
+    {
+        return $this->pendingOrder('esewa', $total);
+    }
+
+    /**
+     * @return array{0: User, 1: Order, 2: Payment}
+     */
+    private function pendingKhaltiOrder(string $total): array
+    {
+        return $this->pendingOrder('khalti', $total);
+    }
+
+    /**
+     * @return array{0: User, 1: Order, 2: Payment}
+     */
+    private function pendingOrder(string $provider, string $total): array
     {
         $user = User::factory()->create();
 
@@ -203,15 +273,16 @@ class SecurityTest extends TestCase
             'subtotal' => $total,
             'shipping_fee' => 0,
             'total' => $total,
-            'payment_method' => 'esewa',
+            'payment_method' => $provider,
             'payment_status' => 'pending',
             'order_status' => 'placed',
         ]);
 
         $payment = Payment::create([
             'order_id' => $order->id,
-            'provider' => 'esewa',
-            'transaction_id' => $order->id . '-1700000000',
+            'provider' => $provider,
+            // eSewa uses "<order id>-<timestamp>"; Khalti uses an opaque pidx.
+            'transaction_id' => $provider === 'khalti' ? 'testPidx' . $order->id : $order->id . '-1700000000',
             'amount' => $total,
             'status' => 'pending',
         ]);
