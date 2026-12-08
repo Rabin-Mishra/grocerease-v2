@@ -24,7 +24,7 @@ class AdminMiddleware
         }
 
         if (!auth()->user()->isAdmin()) {
-            abort(403, 'Access denied. You are currently logged in as a standard user (' . auth()->user()->email . '). Please click "Logout" in the top-right menu first, then log in using the Admin credentials: email: admin@grocerease.com / password: Admin@1234');
+            abort(403, 'Access denied.');
         }
 
         return $next($request);

@@ -17,7 +17,14 @@ class Stage7PaymentTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        
+
+        // Payment keys come from config/services.php; set test-only values so
+        // the suite does not depend on the developer's .env.
+        config([
+            'services.esewa.product_code' => 'EPAYTEST',
+            'services.esewa.secret_key' => 'test-only-esewa-secret',
+        ]);
+
         $this->user = User::where('email', 'test@grocerease.com')->first();
         $this->actingAs($this->user);
     }

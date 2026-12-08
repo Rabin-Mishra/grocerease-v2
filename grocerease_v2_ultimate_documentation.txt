@@ -174,16 +174,10 @@ Follow these steps in exact chronological order to launch the application:
    $ ./vendor/bin/phpunit
 
 --------------------------------------------------------------------------------
-5. OUT-OF-THE-BOX LOGIN CREDENTIALS
+5. LOCAL DEVELOPMENT ACCOUNTS
 --------------------------------------------------------------------------------
 
-| User Role       | Username / Email      | Password    | Access Level          |
-| :-------------- | :-------------------- | :---------- | :-------------------- |
-| Administrator   | admin@grocerease.com  | Admin@1234  | Full Admin Dashboard  |
-| Customer (Test) | test@grocerease.com   | Test@1234  | Customer Storefront   |
-
-*Important Note: If you are logged into the storefront as the customer, you 
-must click "Logout" in the top-right menu before accessing the Admin Dashboard.
+Local development accounts are created by database/seeders/DatabaseSeeder.php using SEED_ADMIN_PASSWORD and SEED_TEST_PASSWORD from .env. Never use seeded accounts in production.
 
 --------------------------------------------------------------------------------
 6. DETAILED FOLDER & CODE DIRECTORY MAP

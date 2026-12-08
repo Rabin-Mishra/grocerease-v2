@@ -13,6 +13,9 @@ class Stage3VerificationTest extends TestCase
 
     protected $seed = true;
 
+    /** Test-only password; satisfies the registration rules (8+ chars, uppercase, digit). */
+    private const PASSWORD = 'TestOnly-Pass9';
+
     public function test_get_home()
     {
         $response = $this->get('/');
@@ -37,8 +40,8 @@ class Stage3VerificationTest extends TestCase
             'name' => 'Rabin Mishra',
             'username' => 'rabin_mishra',
             'email' => 'rabin@test.com',
-            'password' => 'Test@1234',
-            'password_confirmation' => 'Test@1234',
+            'password' => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
         ]);
 
         $response->assertRedirect('/');
@@ -58,11 +61,10 @@ class Stage3VerificationTest extends TestCase
     {
         // Depends on test_post_register_valid running first or the user existing
         if(!User::where('username', 'rabin_mishra')->exists()) {
-             User::create([
+             User::factory()->create([
                 'name' => 'Rabin',
                 'username' => 'rabin_mishra',
                 'email' => 'other@test.com',
-                'password' => 'Test@1234',
              ]);
         }
 
@@ -70,8 +72,8 @@ class Stage3VerificationTest extends TestCase
             'name' => 'Another User',
             'username' => 'rabin_mishra',
             'email' => 'another@test.com',
-            'password' => 'Test@1234',
-            'password_confirmation' => 'Test@1234',
+            'password' => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
         ]);
 
         $response->assertSessionHasErrors('username');
@@ -84,8 +86,8 @@ class Stage3VerificationTest extends TestCase
             'username' => 'test_phone',
             'email' => 'phone@test.com',
             'phone' => '1234567', // Invalid Nepali number
-            'password' => 'Test@1234',
-            'password_confirmation' => 'Test@1234',
+            'password' => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
         ]);
 
         $response->assertSessionHasErrors('phone');
@@ -100,9 +102,11 @@ class Stage3VerificationTest extends TestCase
 
     public function test_post_login_valid()
     {
+        $customer = User::factory()->create(['password' => self::PASSWORD, 'is_admin' => false]);
+
         $response = $this->post('/login', [
-            'identifier' => 'test@grocerease.com',
-            'password' => 'Test@1234',
+            'identifier' => $customer->email,
+            'password' => self::PASSWORD,
         ]);
 
         $response->assertRedirect('/');
@@ -121,8 +125,10 @@ class Stage3VerificationTest extends TestCase
     {
         $this->post('/logout'); // Ensure guest
 
+        $customer = User::factory()->create(['password' => self::PASSWORD]);
+
         $response = $this->post('/login', [
-            'identifier' => 'test@grocerease.com',
+            'identifier' => $customer->email,
             'password' => 'WrongPassword',
         ]);
 
@@ -132,10 +138,11 @@ class Stage3VerificationTest extends TestCase
 
     public function test_logout()
     {
-        // Login first using seeder user
+        // Login first using a factory user
+        $customer = User::factory()->create(['password' => self::PASSWORD]);
         $this->post('/login', [
-            'identifier' => 'test@grocerease.com',
-            'password' => 'Test@1234',
+            'identifier' => $customer->email,
+            'password' => self::PASSWORD,
         ]);
         $this->assertAuthenticated();
 
@@ -146,9 +153,11 @@ class Stage3VerificationTest extends TestCase
 
     public function test_admin_login()
     {
+        $admin = User::factory()->create(['password' => self::PASSWORD, 'is_admin' => true]);
+
         $response = $this->post('/login', [
-            'identifier' => 'admin@grocerease.com',
-            'password' => 'Admin@1234', // From seeder
+            'identifier' => $admin->email,
+            'password' => self::PASSWORD,
         ]);
         
         $this->assertAuthenticated();

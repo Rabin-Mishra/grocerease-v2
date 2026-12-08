@@ -4,9 +4,18 @@ namespace App\Services;
 
 use App\Models\Order;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
+use Throwable;
 
 class PaymentService
 {
+    /**
+     * Fields that must be covered by eSewa's signature, because the
+     * application relies on them to identify and price the payment.
+     */
+    private const ESEWA_REQUIRED_SIGNED_FIELDS = ['total_amount', 'transaction_uuid', 'product_code'];
+
     /**
      * eSewa Initiate
      */
@@ -14,8 +23,12 @@ class PaymentService
     {
         $transactionUuid = $order->id . '-' . time();
         $totalAmount = $order->total;
-        $productCode = env('ESEWA_PRODUCT_CODE', 'EPAYTEST');
-        $secretKey = env('ESEWA_SECRET_KEY', '8gBm/:&EnhH.1/q');
+        $productCode = config('services.esewa.product_code');
+        $secretKey = $this->esewaSecretKey();
+
+        if ($secretKey === null) {
+            throw new RuntimeException('eSewa secret key is not configured (ESEWA_SECRET_KEY).');
+        }
 
         $signedFieldNames = 'total_amount,transaction_uuid,product_code';
         $signatureString = "total_amount={$totalAmount},transaction_uuid={$transactionUuid},product_code={$productCode}";
@@ -34,26 +47,51 @@ class PaymentService
             'failure_url' => route('payment.esewa.failure'),
             'signed_field_names' => $signedFieldNames,
             'signature' => $signature,
-            'url' => env('ESEWA_PAYMENT_URL', 'https://rc-epay.esewa.com.np/api/epay/main/v2/form'),
+            'url' => config('services.esewa.payment_url'),
         ];
     }
 
     /**
      * eSewa Verify
+     *
+     * Fail-closed: returns the decoded callback data only if the HMAC signature
+     * is valid AND eSewa's status API confirms the transaction is COMPLETE.
+     * Any missing field, bad signature, network error or non-COMPLETE status
+     * returns false.
      */
-    public function verifyEsewa(string $encodedData)
+    public function verifyEsewa(string $encodedData): array|false
     {
-        $decodedJson = base64_decode($encodedData);
-        $data = json_decode($decodedJson, true);
-
-        if (!$data || !isset($data['signature']) || !isset($data['transaction_uuid'])) {
+        $secretKey = $this->esewaSecretKey();
+        if ($secretKey === null) {
             return false;
         }
 
-        $secretKey = env('ESEWA_SECRET_KEY', '8gBm/:&EnhH.1/q');
+        $decodedJson = base64_decode($encodedData, true);
+        $data = $decodedJson === false ? null : json_decode($decodedJson, true);
+
+        if (!is_array($data)
+            || !isset($data['signature'], $data['transaction_uuid'], $data['signed_field_names'])
+            || !is_string($data['signature'])
+            || !is_string($data['signed_field_names'])) {
+            return false;
+        }
+
+        // Every field the signature claims to cover must be present in the payload.
+        $signedFieldNames = explode(',', $data['signed_field_names']);
+        foreach ($signedFieldNames as $field) {
+            if (!array_key_exists($field, $data) || !is_scalar($data[$field])) {
+                return false;
+            }
+        }
+
+        // The fields the application relies on must be among the signed ones.
+        foreach (self::ESEWA_REQUIRED_SIGNED_FIELDS as $required) {
+            if (!in_array($required, $signedFieldNames, true)) {
+                return false;
+            }
+        }
 
         // Recreate signature
-        $signedFieldNames = explode(',', $data['signed_field_names']);
         $signatureString = '';
         foreach ($signedFieldNames as $field) {
             $signatureString .= "{$field}={$data[$field]},";
@@ -62,27 +100,37 @@ class PaymentService
 
         $expectedSignature = base64_encode(hash_hmac('sha256', $signatureString, $secretKey, true));
 
-        if ($expectedSignature !== $data['signature']) {
+        // Constant-time comparison to avoid timing side channels.
+        if (!hash_equals($expectedSignature, $data['signature'])) {
             return false;
         }
 
-        // Optional status check endpoint
-        // eSewa v2 endpoint: https://rc-epay.esewa.com.np/api/epay/transaction/status/
-        $statusCheckUrl = str_replace('/main/v2/form', '/transaction/status/', env('ESEWA_PAYMENT_URL', 'https://rc-epay.esewa.com.np/api/epay/main/v2/form'));
-        
-        $response = Http::get($statusCheckUrl, [
-            'product_code' => $data['product_code'],
-            'total_amount' => $data['total_amount'],
-            'transaction_uuid' => $data['transaction_uuid'],
-        ]);
+        if ((string) $data['product_code'] !== (string) config('services.esewa.product_code')) {
+            return false;
+        }
 
-        if ($response->successful()) {
-            $statusData = $response->json();
-            if (isset($statusData['status']) && $statusData['status'] === 'COMPLETE') {
-                return $data;
-            }
-        } elseif ($data['status'] === 'COMPLETE') {
-            // Fallback if status endpoint fails but signature is valid and status is COMPLETE
+        // Confirm with eSewa's status API. If it is unreachable, errors, or does
+        // not report COMPLETE, the payment is NOT accepted.
+        // eSewa v2 endpoint: https://rc-epay.esewa.com.np/api/epay/transaction/status/
+        $statusCheckUrl = str_replace('/main/v2/form', '/transaction/status/', config('services.esewa.payment_url'));
+
+        try {
+            $response = Http::timeout(15)->get($statusCheckUrl, [
+                'product_code' => $data['product_code'],
+                'total_amount' => $data['total_amount'],
+                'transaction_uuid' => $data['transaction_uuid'],
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('eSewa status check failed', ['error' => $e->getMessage()]);
+            return false;
+        }
+
+        if (!$response->successful()) {
+            return false;
+        }
+
+        $statusData = $response->json();
+        if (is_array($statusData) && ($statusData['status'] ?? null) === 'COMPLETE') {
             return $data;
         }
 
@@ -94,8 +142,12 @@ class PaymentService
      */
     public function initiateKhalti(Order $order): string
     {
-        $secretKey = env('KHALTI_SECRET_KEY', 'your_khalti_test_secret');
-        $initiateUrl = env('KHALTI_INITIATE_URL', 'https://a.khalti.com/api/v2/epayment/initiate/');
+        $secretKey = $this->khaltiSecretKey();
+        if ($secretKey === null) {
+            throw new RuntimeException('Khalti secret key is not configured (KHALTI_SECRET_KEY).');
+        }
+
+        $initiateUrl = config('services.khalti.initiate_url');
 
         // amount in paisa
         $amountInPaisa = $order->total * 100;
@@ -124,23 +176,53 @@ class PaymentService
 
     /**
      * Khalti Verify
+     *
+     * Returns Khalti's lookup data when the payment status is "Completed",
+     * otherwise null (including on network/API errors). The caller must still
+     * check the returned total_amount against the stored payment.
      */
-    public function verifyKhalti(string $pidx): bool
+    public function verifyKhalti(string $pidx): ?array
     {
-        $secretKey = env('KHALTI_SECRET_KEY', 'your_khalti_test_secret');
-        $verifyUrl = env('KHALTI_VERIFY_URL', 'https://a.khalti.com/api/v2/epayment/lookup/');
-
-        $response = Http::withHeaders([
-            'Authorization' => "key {$secretKey}",
-        ])->post($verifyUrl, [
-            'pidx' => $pidx,
-        ]);
-
-        if ($response->successful()) {
-            $data = $response->json();
-            return isset($data['status']) && $data['status'] === 'Completed';
+        $secretKey = $this->khaltiSecretKey();
+        if ($secretKey === null) {
+            return null;
         }
 
-        return false;
+        $verifyUrl = config('services.khalti.verify_url');
+
+        try {
+            $response = Http::timeout(15)->withHeaders([
+                'Authorization' => "key {$secretKey}",
+            ])->post($verifyUrl, [
+                'pidx' => $pidx,
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('Khalti lookup failed', ['error' => $e->getMessage()]);
+            return null;
+        }
+
+        if (!$response->successful()) {
+            return null;
+        }
+
+        $data = $response->json();
+
+        if (is_array($data) && ($data['status'] ?? null) === 'Completed') {
+            return $data;
+        }
+
+        return null;
+    }
+
+    private function esewaSecretKey(): ?string
+    {
+        $key = config('services.esewa.secret_key');
+        return is_string($key) && $key !== '' ? $key : null;
+    }
+
+    private function khaltiSecretKey(): ?string
+    {
+        $key = config('services.khalti.secret_key');
+        return is_string($key) && $key !== '' ? $key : null;
     }
 }
