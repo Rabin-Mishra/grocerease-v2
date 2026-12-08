@@ -148,7 +148,8 @@ Controls implemented in the code:
 - **Checkout stock locking**: `OrderService::placeOrder()` locks product rows with `lockForUpdate()` inside a database transaction before checking and decrementing stock.
 - **Fail-closed payment verification**:
   - eSewa: all signed fields must be present, the HMAC signature is compared with `hash_equals()`, the status API must return `COMPLETE` (errors or timeouts reject the payment), and the signed `total_amount` must match the stored payment amount.
-  - Khalti: the lookup API must return `Completed` and `total_amount` (paisa) must equal the stored amount x 100.
+  - Khalti: the lookup API must return `Completed` and `total_amount` (paisa) must equal the stored amount x 100; a wrong amount or a failed lookup (e.g. HTTP 500) leaves the order unpaid. Covered by tests in `tests/Feature/SecurityTest.php`.
+- **Payment callback ownership**: `PaymentController::esewaSuccess()` and `khaltiSuccess()` only accept a callback when the payment's order belongs to the logged-in user; otherwise nothing is changed and the user is redirected with an error. Covered by tests in `tests/Feature/SecurityTest.php`.
 - **No hard-coded gateway secrets**: keys are read via `config/services.php` from the environment only.
 
 Security regression tests live in `tests/Feature/SecurityTest.php`.
