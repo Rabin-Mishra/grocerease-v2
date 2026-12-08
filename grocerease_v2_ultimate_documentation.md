@@ -110,15 +110,9 @@ Follow these steps in exact chronological order to launch the application locall
 
 ---
 
-## 🔑 Out-of-the-Box Login Credentials
+## 🔑 Local Development Accounts
 
-| User Role | Username / Email | Password | Access Level |
-| :--- | :--- | :--- | :--- |
-| **Administrator** | `admin@grocerease.com` | `Admin@1234` | Full Admin Dashboard & Product CRUD |
-| **Customer (Test)** | `test@grocerease.com` | `Test@1234` | Customer Storefront, Cart & Checkout |
-
-> [!IMPORTANT]
-> If you are currently logged into the storefront as a standard user (`test@grocerease.com`), you must click **"Logout"** in the top-right user menu before you can access the Admin Dashboard.
+Local development accounts are created by database/seeders/DatabaseSeeder.php using SEED_ADMIN_PASSWORD and SEED_TEST_PASSWORD from .env. Never use seeded accounts in production.
 
 ---
 

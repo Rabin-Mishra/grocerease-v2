@@ -72,12 +72,9 @@ php artisan db:seed
 php artisan db:seed --class=ProductSeeder
 ```
 
-### 🔐 Out-of-the-Box Test Credentials
+### 🔐 Local Development Accounts
 
-| Role | Username / Email | Password | Access Rights |
-| :--- | :--- | :--- | :--- |
-| **Administrator** | `admin@grocerease.com` | `Admin@1234` | All Admin features & Dashboard views |
-| **Customer (Test)** | `test@grocerease.com` | `Test@1234` | General Storefront, Cart, Checkout |
+Local development accounts are created by database/seeders/DatabaseSeeder.php using SEED_ADMIN_PASSWORD and SEED_TEST_PASSWORD from .env. Never use seeded accounts in production.
 
 ---
 
