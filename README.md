@@ -1,6 +1,6 @@
 # GrocerEase v2 — E-Commerce Enterprise Suite
 
-Welcome to **GrocerEase v2**, a modern, secure, and production-grade rewrite of the legacy GrocerEase e-commerce platform. Built with **Laravel 11 / PHP 8.3**, this application elevates the original procedural PHP site into a secure, modular, service-oriented architecture designed to handle high transaction volumes with sub-second response times.
+Welcome to **GrocerEase v2**, a modern, secure, and production-grade rewrite of the legacy GrocerEase e-commerce platform. Built with **Laravel 13 / PHP 8.3**, this application elevates the original procedural PHP site into a secure, modular, service-oriented architecture designed to handle high transaction volumes with sub-second response times.
 
 ---
 
@@ -23,7 +23,7 @@ graph TD
 #### 🔐 Stage 3: Enterprise Auth Guarding & Middleware
 *   **Legacy Flaw**: The original admin area had no authentication layer—URLs were exposed to any visitor.
 *   **V2 Solution**: Fully rewritten authentication flow using secure hashing (BCrypt) with distinct roles.
-*   *Security Features*: Added a highly robust custom `AdminMiddleware` that intercepts requests to all admin endpoints and blocks unauthorized accounts.
+*   *Security Features*: `AdminMiddleware` guards every `/admin/*` route: guests are redirected to `/login`, and logged-in non-admin users get a plain `403 Access denied.` response (no account details are shown).
 
 #### 📦 Stage 4: High-Performance Product Catalog
 *   **Legacy Flaw**: Direct database query injections, missing URL slugs, and manual pagination calculations.
@@ -41,11 +41,12 @@ graph TD
 #### 💳 Stage 6: Atomic Checkout & Double-Spend Prevention
 *   **Legacy Flaw**: Prone to overselling due to race conditions during parallel transactions.
 *   **V2 Solution**: Implemented strict transactional atomicity inside `OrderService::placeOrder`.
-*   *Concurrency Protection*: Uses `DB::transaction()` with pessimistic database locking. Line-item pricing is snapshotted directly from the live product catalog, and checkout automatically aborts with an exception if any product drops below the required stock levels.
+*   *Concurrency Protection*: Runs inside `DB::transaction()` and loads every product in the cart with `lockForUpdate()` (`SELECT ... FOR UPDATE`) before checking and decrementing stock, so concurrent checkouts cannot oversell the same item. Line-item pricing is snapshotted from the locked product rows, and checkout aborts with an exception if any product has insufficient stock. (SQLite, used locally and in tests, ignores row locks; the lock takes effect on PostgreSQL/MySQL.)
 
 #### 💸 Stage 7: Dual Nepal-Payment Gateway Integrations
-*   **eSewa (v2)**: Integrates modern HMAC-SHA256 signature authorization using the base64-encoded payload protocol. Handled via a hidden form auto-POST redirection mechanism inside `esewa_redirect.blade.php`.
-*   **Khalti**: Fully API-driven payment orchestration that requests transaction URLs dynamically from the Khalti Sandbox endpoints and maps verification callouts transparently.
+*   **eSewa (v2)**: Payment requests are signed with HMAC-SHA256 and sent via an auto-submitting form in `esewa_redirect.blade.php`. On the callback, `PaymentService::verifyEsewa()` checks that every signed field is present, compares the signature with `hash_equals()`, and then requires eSewa's transaction status API to return `COMPLETE`. If the status API is unreachable or returns an error, the payment is rejected. `PaymentController` additionally requires the signed `total_amount` to equal the stored pending payment amount before marking the order paid.
+*   **Khalti**: Payments are initiated through Khalti's ePayment API. On return, the Khalti lookup API must report `Completed` and its `total_amount` (in paisa) must equal the stored payment amount x 100; otherwise the payment is marked `failed`.
+*   *Configuration*: Gateway keys are read from `config/services.php` (`ESEWA_SECRET_KEY`, `KHALTI_SECRET_KEY`). There are no hard-coded fallback secrets; if a key is missing, initiation fails and every callback is rejected.
 *   *Reliability*: Fully logged payment tracking maps states (`pending` → `completed`/`failed`) ensuring reliable auditing.
 
 #### 📊 Stage 8: Rich Admin Dashboard & Intervention Image Processor
@@ -100,17 +101,57 @@ app/
 - **Checkout**: [http://localhost:8000/checkout](http://localhost:8000/checkout)
 - **Login / Register**: [http://localhost:8000/login](http://localhost:8000/login)
 
-### 🚀 Production Portal (Railway Live)
-- **Production URL**: [https://grocerease.up.railway.app/](https://grocerease.up.railway.app/)
-- **Admin Dashboard**: [https://grocerease.up.railway.app/admin](https://grocerease.up.railway.app/admin)
+Live demo currently offline; run locally with Docker Compose or `php artisan serve` (see below).
 
 ### 👑 Enterprise Control (Admin Restricted)
-*Must log in as an administrator (credentials provided below).*
+*Must log in as an administrator. Local development accounts are created by `database/seeders/DatabaseSeeder.php` using `SEED_ADMIN_PASSWORD` and `SEED_TEST_PASSWORD` from `.env`. Never use seeded accounts in production.*
 - **Admin Dashboard**: [http://localhost:8000/admin](http://localhost:8000/admin)
 - **Product Management**: [http://localhost:8000/admin/products](http://localhost:8000/admin/products)
 - **Category Control**: [http://localhost:8000/admin/categories](http://localhost:8000/admin/categories)
 - **Brand Control**: [http://localhost:8000/admin/brands](http://localhost:8000/admin/brands)
 - **Order Tracking**: [http://localhost:8000/admin/orders](http://localhost:8000/admin/orders)
+
+---
+
+## ▶️ Running Locally
+
+**With `php artisan serve`** (SQLite by default):
+```bash
+composer install
+cp .env.example .env        # then set SEED_ADMIN_PASSWORD / SEED_TEST_PASSWORD if you want fixed seed passwords
+php artisan key:generate
+php artisan migrate --seed  # if the seed passwords are empty, the seeder prints generated ones
+npm install && npm run build
+php artisan serve           # http://localhost:8000
+```
+
+**With Docker Compose** (development stack: app, Redis, Mailpit):
+```bash
+docker compose -f docker-compose.dev.yml up --build   # http://localhost:8000
+```
+The production-style `docker-compose.yml` (app, PostgreSQL, Redis) also exists and requires `APP_KEY` and database variables to be set.
+
+**Tests**:
+```bash
+php artisan test
+```
+
+---
+
+## 🛡️ Security
+
+Controls implemented in the code:
+
+- **Admin access control**: `AdminMiddleware` redirects guests to `/login` and returns `403 Access denied.` to non-admin users on all `/admin/*` routes.
+- **No published credentials**: seed account passwords come from `SEED_ADMIN_PASSWORD` / `SEED_TEST_PASSWORD`, or are randomly generated with `Str::password(16)` and printed once by the seeder.
+- **Cart ownership**: `CartService` scopes every cart-item update and removal to the current user's (or guest session's) `cart_id`, so one user cannot modify another user's cart items.
+- **Checkout stock locking**: `OrderService::placeOrder()` locks product rows with `lockForUpdate()` inside a database transaction before checking and decrementing stock.
+- **Fail-closed payment verification**:
+  - eSewa: all signed fields must be present, the HMAC signature is compared with `hash_equals()`, the status API must return `COMPLETE` (errors or timeouts reject the payment), and the signed `total_amount` must match the stored payment amount.
+  - Khalti: the lookup API must return `Completed` and `total_amount` (paisa) must equal the stored amount x 100.
+- **No hard-coded gateway secrets**: keys are read via `config/services.php` from the environment only.
+
+Security regression tests live in `tests/Feature/SecurityTest.php`.
 
 ---
 
