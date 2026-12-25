@@ -147,3 +147,9 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - Removed from `$fillable`; the seeder sets it explicitly.
 
 - `php artisan test`: passed 72, assertions 399
+
+### fix(A-18): remove unused Sanctum
+
+- `composer remove laravel/sanctum` and `HasApiTokens`. No other package version changed in `composer.lock`.
+
+- `php artisan test`: passed 72, assertions 399
