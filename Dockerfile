@@ -6,8 +6,8 @@ FROM node:20-alpine AS frontend-builder
 WORKDIR /app
 
 # Install Node dependencies
-COPY package.json package-lock.json* vite.config.js ./
-RUN npm install --ignore-scripts
+COPY package.json package-lock.json vite.config.js ./
+RUN npm ci --ignore-scripts
 
 # Copy source code required for asset bundling
 COPY resources/ ./resources/
@@ -107,8 +107,8 @@ RUN chown www-data:www-data /var/www/html \
 EXPOSE 80
 
 # Configure health check endpoint
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD curl -f http://localhost/ || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD curl -fsS -o /dev/null http://localhost/up || exit 1
 
 ENTRYPOINT ["/var/www/html/docker/entrypoint.sh"]
 

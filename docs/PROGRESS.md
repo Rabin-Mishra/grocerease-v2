@@ -179,3 +179,11 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - Verified with one build of the finished Phase 1 Dockerfile (F-1, F-8 and F-10 together), not one build per commit.
 
 - `php artisan test`: 78 passed (504 assertions)
+
+### fix(F-10): commit the npm lockfile, use npm ci and check /up
+
+- `package-lock.json` committed, `npm ci` in the Dockerfile, `HEALTHCHECK` uses `/up`.
+- **Recommendation, not done:** the frontend stage could be removed. Vite/Tailwind output is only used by `welcome.blade.php`, which no route shows. Removing it would drop Node from the build and save build time.
+- Verified with one build of the finished Phase 1 Dockerfile (F-1, F-8 and F-10 together), not one build per commit.
+
+- `php artisan test`: 78 passed (504 assertions)
