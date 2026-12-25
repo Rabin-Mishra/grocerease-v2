@@ -6,19 +6,23 @@ use App\Exceptions\CheckoutException;
 use App\Models\Address;
 use App\Services\CartService;
 use App\Services\OrderService;
+use App\Services\PaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Throwable;
 
 class CheckoutController extends Controller
 {
     protected CartService $cartService;
     protected OrderService $orderService;
+    protected PaymentService $paymentService;
 
-    public function __construct(CartService $cartService, OrderService $orderService)
+    public function __construct(CartService $cartService, OrderService $orderService, PaymentService $paymentService)
     {
         $this->cartService = $cartService;
         $this->orderService = $orderService;
+        $this->paymentService = $paymentService;
     }
 
     public function index(Request $request)
@@ -32,7 +36,9 @@ class CheckoutController extends Controller
         $subtotal = $this->cartService->getSubtotal($request);
         $addresses = auth()->user()->addresses;
 
-        return view('checkout.index', compact('cart', 'subtotal', 'addresses'));
+        $paymentMethods = $this->paymentService->availableMethods();
+
+        return view('checkout.index', compact('cart', 'subtotal', 'addresses', 'paymentMethods'));
     }
 
     public function placeOrder(Request $request)
@@ -41,7 +47,7 @@ class CheckoutController extends Controller
         $hasAddresses = $user->addresses()->exists();
 
         $rules = [
-            'payment_method' => 'required|in:esewa,khalti,cod',
+            'payment_method' => ['required', Rule::in($this->paymentService->availableMethods())],
         ];
 
         if ($hasAddresses && $request->has('address_id') && $request->address_id !== 'new') {

@@ -20,6 +20,20 @@ class PaymentService
     private const ESEWA_REQUIRED_SIGNED_FIELDS = ['total_amount', 'transaction_uuid', 'product_code'];
 
     /**
+     * Payment methods offered at checkout. A gateway without a key cannot work.
+     *
+     * @return list<string>
+     */
+    public function availableMethods(): array
+    {
+        return array_values(array_filter([
+            $this->esewaSecretKey() !== null ? 'esewa' : null,
+            $this->khaltiSecretKey() !== null ? 'khalti' : null,
+            'cod',
+        ]));
+    }
+
+    /**
      * How long a pending eSewa attempt is reused. Long enough for a refresh or a
      * double click, short because eSewa may refuse a transaction_uuid it has
      * already seen, which would block a genuine retry.

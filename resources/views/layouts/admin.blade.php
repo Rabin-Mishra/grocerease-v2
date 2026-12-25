@@ -59,6 +59,7 @@
     @stack('styles')
 </head>
 <body>
+    @include('partials.demo-banner')
     <div class="sidebar d-flex flex-column">
         <a href="{{ route('admin.dashboard') }}" class="sidebar-brand">
             GrocerEase Admin

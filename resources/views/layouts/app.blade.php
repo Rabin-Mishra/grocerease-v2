@@ -126,6 +126,7 @@
     @stack('styles')
 </head>
 <body class="d-flex flex-column min-vh-100">
+    @include('partials.demo-banner')
     <nav class="navbar navbar-expand-lg bg-success navbar-dark py-3">
         <div class="container-fluid px-lg-5 px-md-4 px-3">
             <a class="navbar-brand fs-4" href="{{ url('/') }}">

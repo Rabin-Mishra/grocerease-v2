@@ -18,3 +18,9 @@ document.addEventListener('click', function (event) {
         document.getElementById('mainImage').src = thumbnail.dataset.mainImage;
     }
 });
+
+// Login page in demo mode: fill in the shared demo account.
+document.getElementById('use-demo-account')?.addEventListener('click', function () {
+    document.getElementById('identifier').value = this.dataset.identifier;
+    document.getElementById('password').value = this.dataset.password;
+});

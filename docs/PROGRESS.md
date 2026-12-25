@@ -218,3 +218,13 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - `docker build`: **succeeds**. Checked with planted files in the container: `/.env`, `/.git/config`, `/composer.json`, `/a.sqlite`, `/storage/x.php` and `/storage/logs/laravel.log` return 404; pages, images and `/.well-known/` work.
 
 - `php artisan test`: 78 passed (504 assertions)
+
+### feat(demo): add demo mode with banner, demo customer and sandbox guard
+
+- `APP_DEMO=true`: banner with GitHub link on every page, `/admin*` answers 404 for every method (checked before routing), and the seeder creates only the demo customer from `DEMO_CUSTOMER_*`.
+- "Use demo customer account" button on the login page. The account is shared by all visitors, so it comes with a dummy address and a note not to enter real details.
+- Sandbox guard: demo mode refuses to boot unless the eSewa host, merchant code and key and both Khalti hosts are the sandbox ones. **Limit:** Khalti's sandbox and production keys look alike, so the key itself cannot be checked. It is only ever sent to the sandbox host.
+- The eSewa page waits for a click in demo mode and links to eSewa's official test credentials. **`TODO(verify)`:** eSewa's docs were unreachable and search results show two different sets of test IDs (9711111111… and 9806800001…). I did not pick one. Set `DEMO_ESEWA_ID`, `_PASSWORD`, `_MPIN`, `_TOKEN` once you have checked the page.
+- Checkout offers a gateway only if its key is configured, in demo mode or not. Without `KHALTI_SECRET_KEY` the demo has eSewa and cash on delivery.
+
+- `php artisan test`: 93 passed (586 assertions)

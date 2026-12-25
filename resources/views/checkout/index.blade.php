@@ -79,6 +79,7 @@
                     </div>
                     <div class="card-body">
                         <div class="row g-3">
+                            @if(in_array('esewa', $paymentMethods))
                             <div class="col-md-4">
                                 <label class="border rounded p-3 text-center w-100 cursor-pointer payment-method-card h-100">
                                     <input type="radio" name="payment_method" value="esewa" class="d-none">
@@ -86,13 +87,19 @@
                                     <small class="text-muted">Pay securely via eSewa</small>
                                 </label>
                             </div>
+                            @endif
+                            @if(in_array('khalti', $paymentMethods))
                             <div class="col-md-4">
                                 <label class="border rounded p-3 text-center w-100 cursor-pointer payment-method-card h-100">
                                     <input type="radio" name="payment_method" value="khalti" class="d-none">
                                     <h5 class="text-purple fw-bold mb-2" style="color: #5C2D91;">Khalti</h5>
                                     <small class="text-muted">Pay securely via Khalti</small>
+                                    @if(\App\Support\DemoMode::enabled())
+                                        <small class="d-block mt-2">Sandbox login: {{ config('demo.khalti.id') }}, MPIN {{ config('demo.khalti.mpin') }}, OTP {{ config('demo.khalti.otp') }}</small>
+                                    @endif
                                 </label>
                             </div>
+                            @endif
                             <div class="col-md-4">
                                 <label class="border rounded p-3 text-center w-100 cursor-pointer payment-method-card h-100">
                                     <input type="radio" name="payment_method" value="cod" class="d-none" checked>

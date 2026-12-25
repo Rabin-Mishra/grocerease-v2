@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\DemoMode;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -27,6 +28,11 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->refuseDebugInProduction();
         $this->usePublicHttpsUrl();
+
+        if (DemoMode::enabled()) {
+            DemoMode::assertSandboxPayments();
+        }
+
         $this->configureRateLimits();
     }
 
