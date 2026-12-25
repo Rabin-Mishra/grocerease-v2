@@ -50,6 +50,10 @@ class OrderService
             foreach ($cart->items as $item) {
                 $product = $lockedProducts->get($item->product_id);
 
+                if ($product && $product->status !== 'active') {
+                    throw new CheckoutException("'{$product->title}' is no longer available.");
+                }
+
                 if (!$product || $product->stock_quantity < $item->quantity) {
                     $title = $product->title ?? 'Unknown Product';
                     $stock = $product->stock_quantity ?? 0;

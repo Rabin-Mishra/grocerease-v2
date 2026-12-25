@@ -119,3 +119,11 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - **Decision:** exactly Rs. 2000 ships free. That is what customers were already charged; only the pages showed Rs. 150.
 
 - `php artisan test`: passed 60, assertions 294
+
+### fix(A-13,A-14): drop the phantom cart price and unavailable cart items
+
+- Cart items have no `price` column; the writes and the always-null fallbacks are gone.
+- Merging skips sold-out and inactive products. Updating such an item removes it and tells the customer, instead of storing quantity 0.
+- Checkout also refuses products that were deactivated after being added.
+
+- `php artisan test`: passed 64, assertions 304

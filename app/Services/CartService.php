@@ -70,7 +70,6 @@ class CartService
                 'cart_id' => $cart->id,
                 'product_id' => $productId,
                 'quantity' => $newQuantity,
-                'price' => $product->price,
             ]);
         }
     }
@@ -80,20 +79,32 @@ class CartService
         $this->findCart($request)?->items()->where('id', $cartItemId)->delete();
     }
 
-    public function updateQuantity(Request $request, int $cartItemId, int $qty): void
+    /**
+     * Returns false when the product can no longer be bought. The item is then
+     * removed, because a cart must not hold a zero quantity.
+     */
+    public function updateQuantity(Request $request, int $cartItemId, int $qty): bool
     {
         $cartItem = CartItem::where('id', $cartItemId)
             ->where('cart_id', $this->findCart($request)?->id)
             ->firstOrFail();
-        
-        if ($qty < 1) {
-            $qty = 1;
+
+        $available = $this->availableStock($cartItem->product);
+
+        if ($available < 1) {
+            $cartItem->delete();
+
+            return false;
         }
 
-        $maxStock = $cartItem->product->stock_quantity ?? 0;
-        $qty = min($qty, $maxStock);
+        $cartItem->update(['quantity' => min(max($qty, 1), $available)]);
 
-        $cartItem->update(['quantity' => $qty]);
+        return true;
+    }
+
+    private function availableStock(?Product $product): int
+    {
+        return $product?->status === 'active' ? $product->stock_quantity : 0;
     }
 
     public function getCartWithItems(Request $request): ?Cart
@@ -111,8 +122,7 @@ class CartService
         $subtotal = 0;
 
         foreach ($this->findCart($request)?->items ?? [] as $item) {
-            $unitPrice = $item->product->price ?? $item->price;
-            $subtotal += $unitPrice * $item->quantity;
+            $subtotal += $item->product->price * $item->quantity;
         }
         
         return (float) $subtotal;
@@ -127,24 +137,16 @@ class CartService
 
         $userCart = Cart::firstOrCreate(['user_id' => $user->id]);
 
-        foreach ($guestCart->items as $guestItem) {
-            $userItem = CartItem::where('cart_id', $userCart->id)
-                ->where('product_id', $guestItem->product_id)
-                ->first();
+        foreach ($guestCart->items()->with('product')->get() as $guestItem) {
+            $available = $this->availableStock($guestItem->product);
 
-            $maxStock = $guestItem->product->stock_quantity ?? 0;
-
-            if ($userItem) {
-                $newQuantity = min($userItem->quantity + $guestItem->quantity, $maxStock);
-                $userItem->update(['quantity' => $newQuantity]);
-            } else {
-                CartItem::create([
-                    'cart_id' => $userCart->id,
-                    'product_id' => $guestItem->product_id,
-                    'quantity' => min($guestItem->quantity, $maxStock),
-                    'price' => $guestItem->price,
-                ]);
+            if ($available < 1) {
+                continue;
             }
+
+            $userItem = $userCart->items()->firstOrNew(['product_id' => $guestItem->product_id]);
+            $userItem->quantity = min((int) $userItem->quantity + $guestItem->quantity, $available);
+            $userItem->save();
         }
 
         $this->clearCart($guestCart);

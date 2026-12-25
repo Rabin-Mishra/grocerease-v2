@@ -43,7 +43,10 @@ class CartController extends Controller
             'quantity' => 'required|integer|min:1|max:99'
         ]);
 
-        $this->cartService->updateQuantity($request, $request->cart_item_id, $request->quantity);
+        if (! $this->cartService->updateQuantity($request, $request->cart_item_id, $request->quantity)) {
+            return back()->with('error', 'This product is no longer available and was removed from your cart.');
+        }
+
         return back()->with('success', 'Cart updated successfully.');
     }
 

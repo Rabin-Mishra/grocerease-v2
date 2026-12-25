@@ -38,7 +38,7 @@
                                                 </div>
                                             </div>
                                         </td>
-                                        <td>{{ $item->product ? $item->product->formatted_price : 'Rs. ' . number_format($item->price, 2) }}</td>
+                                        <td>{{ $item->product->formatted_price }}</td>
                                         <td>
                                             <form action="{{ route('cart.update') }}" method="POST" class="d-flex align-items-center">
                                                 @csrf
@@ -51,7 +51,7 @@
                                             </form>
                                         </td>
                                         <td class="fw-bold text-success">
-                                            Rs. {{ number_format(($item->product->price ?? $item->price) * $item->quantity, 2) }}
+                                            Rs. {{ number_format($item->product->price * $item->quantity, 2) }}
                                         </td>
                                         <td class="pe-4 text-end">
                                             <form action="{{ route('cart.remove', $item->id) }}" method="POST" onsubmit="return confirm('Remove this item from your cart?');">

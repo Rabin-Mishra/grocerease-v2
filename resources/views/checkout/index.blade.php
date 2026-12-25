@@ -128,7 +128,7 @@
                                             @endif
                                         </div>
                                     </div>
-                                    <div class="fw-bold small">Rs. {{ number_format(($item->product->price ?? $item->price) * $item->quantity, 2) }}</div>
+                                    <div class="fw-bold small">Rs. {{ number_format($item->product->price * $item->quantity, 2) }}</div>
                                 </div>
                             @endforeach
                         </div>
