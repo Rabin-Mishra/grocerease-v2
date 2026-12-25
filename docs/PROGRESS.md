@@ -267,3 +267,10 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - **Candidates for deletion (your decision):** `grocerease_v2_ultimate_documentation.md`, `grocerease_v2_ultimate_documentation.txt` (same content twice) and `local_testing_guide.md` (covered by the README).
 
 - `php artisan test`: 93 passed (586 assertions)
+
+### fix(scheduler): wake at the start of every minute
+
+- The loop slept 60 seconds *after* each run, so it drifted and could skip the minute a job was due.
+- `docker build`: **succeeds**. In the Compose stack on PostgreSQL, the scheduler itself cancelled and restocked an expired order at exactly the next 5-minute mark.
+
+- `php artisan test`: 93 passed (586 assertions)
