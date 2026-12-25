@@ -1,0 +1,40 @@
+# GrocerEase: autonomous run progress log
+
+Branch: `fix/demo-readiness`. Task: fix the bugs that matter in `docs/ANALYSIS.md`, then make the app
+run as a free public demo on Koyeb. Phase 7 (infrastructure) is skipped as instructed.
+
+## Plan
+
+1. **Container builds and runs:** F-3, F-1, F-2, F-10, F-8, then `docker compose up` with Postgres and Redis.
+2. **Payments:** A-1, A-2, A-4, A-3, A-11.
+3. **Functional bugs:** A-5, A-6, A-7, A-8, A-9, A-12, A-13/A-14, A-15/A-16.
+4. **Hardening:** A-10, A-17, A-18, A-21 (SRI + CSP), production safety and proxy trust, nginx.
+5. **Demo mode and Koyeb:** banner, admin off, demo login, sandbox guard, entrypoint, `$PORT`, clean-up.
+6. **CI and docs:** workflow, `DEPLOY.md`, README.
+7. Final report at the end of this file.
+
+Each finding is re-checked against the code first, gets a test when behaviour changes, and is committed separately.
+
+## Baseline
+
+- `php artisan test`: 25 passed (111 assertions).
+- `docker build`: fails at the `apk add --no-linux-headers` step (F-3).
+
+## External documentation
+
+| Source | Reachable? | Used for |
+|---|---|---|
+| https://docs.khalti.com/khalti-epayment/ | yes | API hosts, `payment_url`, integer paisa, lookup statuses, sandbox test IDs |
+| https://developer.esewa.com.np/ | **no** (connection refused; sandbox hosts `rc-epay`/`rc` time out too) | nothing could be verified, see `TODO(verify)` items |
+| https://www.koyeb.com/docs/ | yes | free instance limits, `PORT`, health checks, proxy headers, domains |
+
+## Log
+
+### fix(A-1): use the payment_url returned by Khalti
+
+- Redirects to the `payment_url` from the initiate response (https on khalti.com only) instead of the hard-coded `test-pay.khalti.com`.
+- Khalti's docs (https://docs.khalti.com/khalti-epayment/) give `dev.khalti.com` as the sandbox API and `khalti.com` as production. The old default, `a.khalti.com`, is in neither list, while the checkout host was the sandbox one. Defaults in `config/services.php` and `.env.example` are now `dev.khalti.com`.
+- **You need to update `KHALTI_INITIATE_URL` / `KHALTI_VERIFY_URL` in your own `.env`**; I did not open or change it.
+- A failed initiation returns to the order page and is logged. It used `back()`, which led to a checkout page with an empty cart.
+
+- `php artisan test`: passed 28, assertions 131

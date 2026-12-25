@@ -139,8 +139,16 @@ class PaymentService
 
     /**
      * Khalti Initiate
+     *
+     * Returns the pidx together with the checkout page chosen by Khalti. The
+     * payment_url must be used as returned: its host depends on the environment
+     * (sandbox: dev.khalti.com API, test-pay.khalti.com checkout).
+     *
+     * @see https://docs.khalti.com/khalti-epayment/
+     *
+     * @return array{pidx: string, payment_url: string, expires_at: ?string}
      */
-    public function initiateKhalti(Order $order): string
+    public function initiateKhalti(Order $order): array
     {
         $secretKey = $this->khaltiSecretKey();
         if ($secretKey === null) {
@@ -152,7 +160,7 @@ class PaymentService
         // amount in paisa
         $amountInPaisa = $order->total * 100;
 
-        $response = Http::withHeaders([
+        $response = Http::timeout(15)->withHeaders([
             'Authorization' => "key {$secretKey}",
         ])->post($initiateUrl, [
             'return_url' => route('payment.khalti.success'),
@@ -168,7 +176,16 @@ class PaymentService
 
         if ($response->successful()) {
             $data = $response->json();
-            return $data['pidx'];
+
+            if (! is_string($data['pidx'] ?? null) || ! $this->isKhaltiUrl($data['payment_url'] ?? null)) {
+                throw new RuntimeException('Khalti initiate returned an unexpected response.');
+            }
+
+            return [
+                'pidx' => $data['pidx'],
+                'payment_url' => $data['payment_url'],
+                'expires_at' => $data['expires_at'] ?? null,
+            ];
         }
 
         throw new \Exception('Khalti initiate failed: ' . $response->body());
@@ -212,6 +229,18 @@ class PaymentService
         }
 
         return null;
+    }
+
+    /**
+     * The customer is only ever sent to an https page on khalti.com.
+     */
+    private function isKhaltiUrl(mixed $url): bool
+    {
+        if (! is_string($url) || parse_url($url, PHP_URL_SCHEME) !== 'https') {
+            return false;
+        }
+
+        return str_ends_with('.'.parse_url($url, PHP_URL_HOST), '.khalti.com');
     }
 
     private function esewaSecretKey(): ?string

@@ -99,19 +99,23 @@ class PaymentController extends Controller
         }
 
         try {
-            $pidx = $this->paymentService->initiateKhalti($order);
+            $khalti = $this->paymentService->initiateKhalti($order);
 
             Payment::create([
                 'order_id' => $order->id,
                 'provider' => 'khalti',
-                'transaction_id' => $pidx,
+                'transaction_id' => $khalti['pidx'],
                 'amount' => $order->total,
                 'status' => 'pending',
             ]);
 
-            return redirect()->away("https://test-pay.khalti.com/?pidx={$pidx}");
+            return redirect()->away($khalti['payment_url']);
         } catch (\Exception $e) {
-            return back()->with('error', 'Could not initiate Khalti payment.');
+            report($e);
+
+            // Not back(): that is the checkout page, whose cart is already empty.
+            return redirect()->route('orders.show', $order)
+                ->with('error', 'Could not start the Khalti payment. Please try again.');
         }
     }
 
