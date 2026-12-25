@@ -199,3 +199,13 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
   - form targets: own, `*.esewa.com.np`, `*.khalti.com` (browsers also check redirects after a form post); framing only by the site itself; no plugins.
 
 - `php artisan test`: 78 passed (504 assertions)
+
+### feat(security): refuse debug in production, secure cookies, explicit proxy trust
+
+- The app refuses to boot with `APP_ENV=production` and `APP_DEBUG=true`.
+- `SESSION_SECURE_COOKIE` defaults to true in production. **Effect:** logging in over plain HTTP on a non-localhost address no longer works unless you set it to `false`.
+- With an https `APP_URL`, all URLs including payment callbacks use it, whatever Host header arrives. Koyeb's docs do not mention `X-Forwarded-Proto`, so nothing depends on it.
+- **Decision:** `TRUSTED_PROXIES` is empty by default and set to `*` only for Koyeb/demo. Trusting proxies everywhere would let clients of a directly exposed Compose stack fake their IP and avoid the rate limits.
+- `docker-compose.yml` now passes the payment variables to the container. Before, eSewa and Khalti had no keys there.
+
+- `php artisan test`: 78 passed (504 assertions)

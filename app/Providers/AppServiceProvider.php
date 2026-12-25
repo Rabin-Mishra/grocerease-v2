@@ -5,8 +5,10 @@ namespace App\Providers;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -23,7 +25,35 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->refuseDebugInProduction();
+        $this->usePublicHttpsUrl();
         $this->configureRateLimits();
+    }
+
+    /**
+     * Debug pages expose source code and environment values.
+     */
+    private function refuseDebugInProduction(): void
+    {
+        if ($this->app->environment('production') && config('app.debug')) {
+            // Switch it off first, or this error would itself be a debug page.
+            config(['app.debug' => false]);
+
+            throw new RuntimeException('Refusing to start: APP_DEBUG must be false when APP_ENV=production.');
+        }
+    }
+
+    /**
+     * Behind a TLS-terminating proxy the app itself receives plain HTTP. With an
+     * https APP_URL every generated URL, including the payment callbacks, uses
+     * it, whatever Host or X-Forwarded-* headers a request carries.
+     */
+    private function usePublicHttpsUrl(): void
+    {
+        if ($this->app->environment('production') && str_starts_with((string) config('app.url'), 'https://')) {
+            URL::forceRootUrl(config('app.url'));
+            URL::forceScheme('https');
+        }
     }
 
     private function configureRateLimits(): void

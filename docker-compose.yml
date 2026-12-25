@@ -16,6 +16,8 @@ services:
       APP_KEY: "${APP_KEY}"
       APP_DEBUG: "${APP_DEBUG:-false}"
       APP_URL: "${APP_URL:-http://localhost}"
+      SESSION_SECURE_COOKIE: "${SESSION_SECURE_COOKIE:-true}"
+      TRUSTED_PROXIES: "${TRUSTED_PROXIES:-}"
       DB_CONNECTION: pgsql
       DB_HOST: postgres
       DB_PORT: 5432
@@ -29,6 +31,14 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       FILESYSTEM_DISK: "${FILESYSTEM_DISK:-local}"
+      UNPAID_ORDER_TIMEOUT_MINUTES: "${UNPAID_ORDER_TIMEOUT_MINUTES:-30}"
+      # Payment gateways: sandbox hosts unless overridden. No default secrets.
+      ESEWA_PRODUCT_CODE: "${ESEWA_PRODUCT_CODE:-EPAYTEST}"
+      ESEWA_SECRET_KEY: "${ESEWA_SECRET_KEY:-}"
+      ESEWA_PAYMENT_URL: "${ESEWA_PAYMENT_URL:-https://rc-epay.esewa.com.np/api/epay/main/v2/form}"
+      KHALTI_SECRET_KEY: "${KHALTI_SECRET_KEY:-}"
+      KHALTI_INITIATE_URL: "${KHALTI_INITIATE_URL:-https://dev.khalti.com/api/v2/epayment/initiate/}"
+      KHALTI_VERIFY_URL: "${KHALTI_VERIFY_URL:-https://dev.khalti.com/api/v2/epayment/lookup/}"
     volumes:
       - storage-data:/var/www/html/storage/app/public
     depends_on:
