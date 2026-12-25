@@ -100,3 +100,9 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - New daily command `carts:prune-guests` deletes guest carts unchanged for 7 days. Changing an item counts as using the cart.
 
 - `php artisan test`: passed 55, assertions 264
+
+### fix(A-8): remove the brand and category create routes that had no view
+
+- Removed `create` from both resource routes and controllers. The create forms are already on the index pages, so adding two more views would have been the larger change with no benefit.
+
+- `php artisan test`: passed 56, assertions 276

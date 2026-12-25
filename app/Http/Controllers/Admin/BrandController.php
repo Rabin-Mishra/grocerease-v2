@@ -15,11 +15,6 @@ class BrandController extends Controller
         return view('admin.brands.index', compact('brands'));
     }
 
-    public function create()
-    {
-        return view('admin.brands.create');
-    }
-
     public function store(Request $request)
     {
         $request->validate([

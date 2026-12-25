@@ -98,13 +98,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::resource('products', \App\Http\Controllers\Admin\ProductController::class)
         ->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);
 
-    // Category management (resource routes)
+    // Category management (the create form is on the index page)
     Route::resource('categories', \App\Http\Controllers\Admin\CategoryController::class)
-        ->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);
+        ->only(['index', 'store', 'edit', 'update', 'destroy']);
 
-    // Brand management (resource routes)
+    // Brand management (the create form is on the index page)
     Route::resource('brands', \App\Http\Controllers\Admin\BrandController::class)
-        ->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);
+        ->only(['index', 'store', 'edit', 'update', 'destroy']);
 
     // Admin order management
     // Admin order management
