@@ -259,3 +259,11 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - Checked locally: `actionlint` reports nothing, the suite and Pint pass in a clean clone with a fresh `.env.example`, and all tests pass on PostgreSQL 16. The workflow itself has **not** run on GitHub, because nothing was pushed.
 
 - `php artisan test`: 93 passed (586 assertions)
+
+### docs: add DEPLOY.md and bring the README in line with the code
+
+- `DEPLOY.md`: Koyeb steps, every variable, custom domain, and Docker Compose on a VM.
+- README: live demo section with a placeholder URL, CI badge (works after the first push), security table with links to tests, and the section 18 discrepancies fixed. The same wrong claims were corrected in the two older documentation files and the testing guide.
+- **Candidates for deletion (your decision):** `grocerease_v2_ultimate_documentation.md`, `grocerease_v2_ultimate_documentation.txt` (same content twice) and `local_testing_guide.md` (covered by the README).
+
+- `php artisan test`: 93 passed (586 assertions)

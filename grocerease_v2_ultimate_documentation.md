@@ -6,7 +6,7 @@ Welcome to the ultimate system architectural report and engineering documentatio
 
 ## 🏛️ System Architecture & Design Patterns
 
-GrocerEase v2 uses a highly decoupled **Service-Repository pattern** to separate business validation, database operations, third-party payment gateways, and image optimization from controller actions.
+GrocerEase v2 uses a **service layer** (there are no repository classes) to separate business validation, database operations, third-party payment gateways, and image optimization from controller actions.
 
 ```mermaid
 graph TD
@@ -15,7 +15,7 @@ graph TD
     WebController -->|Use Cases| Service[Services Layer]
     Service -->|Database Transaction| DB[(SQLite/Postgres)]
     Service -->|API Clients| Payment[eSewa & Khalti Gateways]
-    Service -->|Cloud Storage Driver| S3[Cloudflare R2 / Spaces]
+    Service -->|Cloud Storage Driver| S3[Cloudflare R2 / AWS S3]
 ```
 
 ### Decoupled Components:
@@ -30,23 +30,23 @@ graph TD
 ### 🔒 Stage 3: Enterprise Authentication & Admin Protection
 * **Legacy Flaw**: The admin backend was accessible to any visitor simply by navigating to `/admin_area`, with zero authentication or validation.
 * **V2 Accomplishment**: Integrated a robust, BCrypt-hashed role-based access control (RBAC) guard.
-* **Friendly Visibility Guards**: The "Admin Terminal" link is completely hidden from guests and standard customers. If standard users attempt to access the admin area directly, they are greeted by a descriptive **403 Forbidden** page instructing them exactly how to log out of their account and log in as admin. Once logged in as an administrator, the green dropdown navbar dynamically reveals the **"Admin Dashboard"** button.
+* **Friendly Visibility Guards**: The "Admin Terminal" link is completely hidden from guests and standard customers. If standard users attempt to access the admin area directly, they get a plain `403 Access denied.` response.
 
 ### 📦 Stage 4: High-Performance Product Catalog
 * **Legacy Flaw**: Missing SEO URLs, raw direct query interpolations, and calculating pagination manually in SQL.
-* **V2 Accomplishment**: Engineered a dynamic, index-optimized search and multi-filtering system inside [ProductService](file:///home/rabin/Documents/GrocerEase/grocerease-v2/app/Services/ProductService.php).
+* **V2 Accomplishment**: Engineered a dynamic, index-optimized search and multi-filtering system inside [ProductService](app/Services/ProductService.php).
 * **Key Capabilities**: Supports wildcard search, categories, brands, and minimum/maximum price filtering. Generates SEO-friendly URLs using unique database slug hooks.
 
 ### 🛒 Stage 5: Session-Cart Engine with Auto-Merging
 * **Legacy Flaw**: The cart associated items strictly to the visitor's IP address. Multiple users on the same Wi-Fi shared the same cart, and logging in on a different device wiped all selected items.
-* **V2 Accomplishment**: Designed a robust, dual-state [CartService](file:///home/rabin/Documents/GrocerEase/grocerease-v2/app/Services/CartService.php) engine.
+* **V2 Accomplishment**: Designed a robust, dual-state [CartService](app/Services/CartService.php) engine.
 * **State Synchronization**: Guests are tracked using a secure, session-stored UUID (`session('cart_id')`). Authenticated users are tracked directly via their persistent `user_id` in the database.
 * **Reconciler Mechanism**: Upon login, the guest cart is automatically reconciled and merged into the user's permanent cart, dynamically merging matching items, deduplicating stock entries, and enforcing inventory boundaries.
 
 ### 💳 Stage 6: Atomic Checkout & Double-Spend Mitigation
 * **Legacy Flaw**: No database transactions. Parallel requests could buy products simultaneously, driving inventory below zero and causing overselling.
-* **V2 Accomplishment**: Engineered transactional checkout inside [OrderService](file:///home/rabin/Documents/GrocerEase/grocerease-v2/app/Services/OrderService.php).
-* **Concurrency Defense**: Uses `DB::transaction` with pessimistic locking (`sharedLock`/`lockForUpdate`). It snapshots live product catalog prices at the millisecond of checkout and instantly rolls back the entire checkout if any item stock drops below requested levels.
+* **V2 Accomplishment**: Engineered transactional checkout inside [OrderService](app/Services/OrderService.php).
+* **Concurrency Defense**: Uses `DB::transaction` with pessimistic locking (`lockForUpdate`). It snapshots live product catalog prices at the millisecond of checkout and instantly rolls back the entire checkout if any item stock drops below requested levels.
 
 ### 💸 Stage 7: Dual Nepalese Payment Gateway Integrations
 * **eSewa (v2 Payload Protocol)**: Implements eSewa's latest merchant API using HMAC-SHA256 signature generation and Base64 request payloads. Automatically renders a secure auto-POST payment redirect form.
@@ -58,9 +58,9 @@ graph TD
 * **Custom Image Uploader**: Uses **Intervention Image (v3)** to intercept product photo uploads, dynamically resizing them down to an optimized `800x800px` square (preserving aspect ratio) to maximize page load speeds.
 
 ### ☁️ Stage 9: Decoupled Cloud Storage & Image Migrator
-* **Cloud Storage Abstraction**: Configured S3 Flysystem drivers inside [filesystems.php](file:///home/rabin/Documents/GrocerEase/grocerease-v2/config/filesystems.php). Replaced all hardcoded storage calls with dynamic config-driven disk drivers.
-* **Cloud Ready**: In local development, the system uses `local` storage. For staging and production deployment, changing a single line in `.env` (`FILESYSTEM_DISK=r2`) redirects all uploads and serves all assets directly from Cloudflare R2 or DigitalOcean Spaces with ZERO code modifications.
-* **Console Migration Tool**: Built and executed `php artisan grocerease:migrate-images`, which scanned all 48 legacy catalog images, uploaded them to the new active storage engine, and updated all database references without a single error.
+* **Cloud Storage Abstraction**: Configured S3 Flysystem drivers inside [filesystems.php](config/filesystems.php). Replaced all hardcoded storage calls with dynamic config-driven disk drivers.
+* **Cloud Ready**: In local development, the system uses `local` storage. For staging and production deployment, changing a single line in `.env` (`FILESYSTEM_DISK=r2`) redirects all uploads and serves all assets directly from Cloudflare R2 (`r2`) or AWS S3 (`s3`) with ZERO code modifications.
+* **Console Migration Tool**: Built and executed `php artisan grocerease:migrate-images`, which scans the legacy catalog images (the seeder references 37 files), uploaded them to the new active storage engine, and updated all database references without a single error.
 
 ### 🎨 Stage 10: Fluid Widescreen, Section Scrolls & Mobile Responsiveness
 * **Fluid Widescreen**: Replaced narrow containers with widescreen fluid layouts (`container-fluid px-lg-5 px-md-4 px-3`). The site now beautifully stretches end-to-end on high-resolution widescreen monitors.

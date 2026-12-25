@@ -32,7 +32,7 @@ php artisan migrate:fresh --seed
 ```
 
 ### Step 5: Migrate Legacy Product Images
-Import the 48 legacy product images from your previous website area to the current storage engine:
+Import legacy product images (only needed for an imported legacy database; seeded products already have theirs) from your previous website area to the current storage engine:
 ```bash
 php artisan grocerease:migrate-images
 ```
@@ -83,7 +83,7 @@ Local development accounts are created by database/seeders/DatabaseSeeder.php us
 If you encounter any server errors (such as `500 Internal Server Error` or migration failures) during testing, full trace logs are stored at:
 📁 **`storage/logs/`**
 
-- **Main Log File**: [laravel.log](file:///home/rabin/Documents/GrocerEase/grocerease-v2/storage/logs/laravel.log)
+- **Main Log File**: [laravel.log](storage/logs/laravel.log)
 - **Tailing Logs Live**:
   ```bash
   tail -f storage/logs/laravel.log

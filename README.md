@@ -1,12 +1,24 @@
 # GrocerEase v2 — E-Commerce Enterprise Suite
 
-Welcome to **GrocerEase v2**, a modern, secure, and production-grade rewrite of the legacy GrocerEase e-commerce platform. Built with **Laravel 13 / PHP 8.3**, this application elevates the original procedural PHP site into a secure, modular, service-oriented architecture designed to handle high transaction volumes with sub-second response times.
+[![CI](https://github.com/Rabin-Mishra/grocerease-v2/actions/workflows/ci.yml/badge.svg)](https://github.com/Rabin-Mishra/grocerease-v2/actions/workflows/ci.yml)
+
+Welcome to **GrocerEase v2**, a modern, secure, and production-grade rewrite of the legacy GrocerEase e-commerce platform. Built with **Laravel 13 / PHP 8.3**, this application elevates the original procedural PHP site into a secure, modular, service-oriented architecture.
+
+## 🌐 Live demo
+
+**URL:** _not deployed yet; add the address here after following [DEPLOY.md](DEPLOY.md)_
+
+The first page can take around half a minute if the demo was asleep.
+
+- **Try:** browse and search, add items to the cart as a guest, press **Use demo customer account** on the login page (the cart is kept), check out, and pay in the eSewa sandbox (or Khalti's, when configured). Cancel a payment and use **Pay now** on the order page to retry.
+- **Disabled:** the whole admin area (`/admin` answers 404), real payments, and e-mail.
+- **Data resets** on every restart, including after the demo has been asleep. All visitors share the demo account, so please don't enter real personal details.
 
 ---
 
 ## 🏛️ Architecture & System Design
 
-GrocerEase v2 employs a **Service-Repository Pattern** to decouple database mutations, third-party payment gateways, and image processing from controller endpoints. This ensures that application controllers remain thin and testable, while business logic is fully isolated.
+GrocerEase v2 uses a **service layer** (`app/Services`, on top of Eloquent models; there are no repository classes) to decouple database mutations, third-party payment gateways, and image processing from controller endpoints. This ensures that application controllers remain thin and testable, while business logic is fully isolated.
 
 ```mermaid
 graph TD
@@ -15,8 +27,10 @@ graph TD
     WebController -->|Use Cases| Service[Services Layer]
     Service -->|Database Transaction| DB[(SQLite/Postgres)]
     Service -->|API Clients| Payment[eSewa & Khalti Gateways]
-    Service -->|Cloud Storage Driver| S3[Cloudflare R2 / Spaces]
+    Service -->|Cloud Storage Driver| S3[Cloudflare R2 / AWS S3]
 ```
+
+The storefront and admin UI are server-rendered Blade views styled with **Bootstrap 5.3 from a CDN**. The Vite/Tailwind build only serves Laravel's unused `welcome` page.
 
 ### Key Technical Achievements by Stage
 
@@ -28,7 +42,7 @@ graph TD
 #### 📦 Stage 4: High-Performance Product Catalog
 *   **Legacy Flaw**: Direct database query injections, missing URL slugs, and manual pagination calculations.
 *   **V2 Solution**: Implemented a comprehensive search & dynamic filtration engine inside `ProductService`.
-*   *Key Features*: Supports category filters, brand filters, min/max price boundaries, and raw keyword wildcard searches. Supports SEO-friendly slugs using `Str::slug`.
+*   *Key Features*: Supports category filters, brand filters, min/max price boundaries, and case-insensitive keyword search (`ILIKE` on PostgreSQL). Supports SEO-friendly slugs using `Str::slug`.
 
 #### 🛒 Stage 5: Session-Cart Engine with Automatic Merging
 *   **Legacy Flaw**: Cart association relied entirely on the user's IP address (a severe security vulnerability).
@@ -45,18 +59,19 @@ graph TD
 
 #### 💸 Stage 7: Dual Nepal-Payment Gateway Integrations
 *   **eSewa (v2)**: Payment requests are signed with HMAC-SHA256 and sent via an auto-submitting form in `esewa_redirect.blade.php`. On the callback, `PaymentService::verifyEsewa()` checks that every signed field is present, compares the signature with `hash_equals()`, and then requires eSewa's transaction status API to return `COMPLETE`. If the status API is unreachable or returns an error, the payment is rejected. `PaymentController` additionally requires the signed `total_amount` to equal the stored pending payment amount before marking the order paid.
-*   **Khalti**: Payments are initiated through Khalti's ePayment API. On return, the Khalti lookup API must report `Completed` and its `total_amount` (in paisa) must equal the stored payment amount x 100; otherwise the payment is marked `failed`.
+*   **Khalti**: Payments are initiated through Khalti's ePayment API (integer paisa), and the customer is sent to the `payment_url` it returns. On return, the Khalti lookup API must report `Completed` and its `total_amount` (in paisa) must equal the stored payment amount x 100; otherwise the payment is marked `failed`.
 *   *Configuration*: Gateway keys are read from `config/services.php` (`ESEWA_SECRET_KEY`, `KHALTI_SECRET_KEY`). There are no hard-coded fallback secrets; if a key is missing, initiation fails and every callback is rejected.
+*   *Unpaid orders*: `orders:release-unpaid` cancels eSewa/Khalti orders that are still unpaid after 30 minutes (`UNPAID_ORDER_TIMEOUT_MINUTES`) and returns the items to stock. A payment that arrives later is recorded as `refund_due`.
 *   *Reliability*: Fully logged payment tracking maps states (`pending` → `completed`/`failed`) ensuring reliable auditing.
 
 #### 📊 Stage 8: Rich Admin Dashboard & Intervention Image Processor
 *   **Dashboard**: Full business insight showing aggregate revenue (from paid orders), transaction metrics, product stats, and low-stock alarms (`stock_quantity < 5`).
 *   **Image Optimization**: Leverages the `Intervention Image` library (v3) to intercept multi-image file uploads, instantly scales them down to `800x800` (preserving aspect ratio), and saves them using the custom driver.
-*   **Order Management**: Full data table with range-based date filters and dynamic, zero-reload AJAX order status transition validation.
+*   **Order Management**: Full data table with range-based date filters and dynamic, zero-reload AJAX status changes. Transitions are validated on the server, and cancelling returns the items to stock.
 
 #### ☁️ Stage 9: S3/R2 Storage Decoupling & Importer Command
-*   **Cloud Decoupling**: Installed S3 Flysystem driver to serve files out-of-box from Cloudflare R2 or DigitalOcean Spaces. Dynamic URL resolution resolves to `Storage::disk(config('filesystems.default'))->url($path)` seamlessly.
-*   **Artisan Importer**: Wrote a high-performance console migration utility `php artisan grocerease:migrate-images` which scans and transfers legacy files from the old project, uploads them to the active storage disk, and updates DB mappings.
+*   **Cloud Decoupling**: Installed S3 Flysystem driver to serve files out-of-box from Cloudflare R2 (`r2` disk) or AWS S3 (`s3` disk). Dynamic URL resolution resolves to `Storage::disk(config('filesystems.default'))->url($path)` seamlessly.
+*   **Artisan Importer**: Wrote a high-performance console migration utility `php artisan grocerease:migrate-images` which scans and transfers legacy files from the old project, uploads them to the active storage disk, and updates DB mappings. It is only needed for databases imported from the legacy site: the seeder already references the 37 product images in this repository.
 
 #### 🎨 Stage 10: Smooth Anchor Scroll & High-Contrast Green Footer
 *   **Smooth Section Scrolling**: Integrated direct anchor scroll buttons in the main navigation. Clicking on "Categories", "Brands", or "Contact" smoothly navigates the user using native CSS `scroll-behavior: smooth;` layout parameters.
@@ -101,8 +116,6 @@ app/
 - **Checkout**: [http://localhost:8000/checkout](http://localhost:8000/checkout)
 - **Login / Register**: [http://localhost:8000/login](http://localhost:8000/login)
 
-Live demo currently offline; run locally with Docker Compose or `php artisan serve` (see below).
-
 ### 👑 Enterprise Control (Admin Restricted)
 *Must log in as an administrator. Local development accounts are created by `database/seeders/DatabaseSeeder.php` using `SEED_ADMIN_PASSWORD` and `SEED_TEST_PASSWORD` from `.env`. Never use seeded accounts in production.*
 - **Admin Dashboard**: [http://localhost:8000/admin](http://localhost:8000/admin)
@@ -129,7 +142,7 @@ php artisan serve           # http://localhost:8000
 ```bash
 docker compose -f docker-compose.dev.yml up --build   # http://localhost:8000
 ```
-The production-style `docker-compose.yml` (app, PostgreSQL, Redis) also exists and requires `APP_KEY` and database variables to be set.
+The production-style `docker-compose.yml` (app, PostgreSQL, Redis) also exists and requires `APP_KEY` and database variables to be set. See [DEPLOY.md](DEPLOY.md) for that and for the free Koyeb demo.
 
 **Tests**:
 ```bash
@@ -140,19 +153,23 @@ php artisan test
 
 ## 🛡️ Security
 
-Controls implemented in the code:
+| Control | Where | Tests |
+|---|---|---|
+| Admin area only for admins: guests go to `/login`, others get a plain 403 | `AdminMiddleware` | [SecurityTest](tests/Feature/SecurityTest.php) |
+| `is_admin` cannot be mass-assigned or set at registration | `User` | [AdminFlagTest](tests/Feature/AdminFlagTest.php) |
+| Rate limits (429): login/registration 5/min per IP and account plus 20/min per IP, checkout and payment start 10/min per user, callbacks 30/min per IP | `AppServiceProvider` | [RateLimitTest](tests/Feature/RateLimitTest.php) |
+| Cart items can only be changed by their owner | `CartService` | [SecurityTest](tests/Feature/SecurityTest.php) |
+| Stock is checked and changed under row locks in one transaction, and restocked at most once | `OrderService` | [AdminOrderStatusTest](tests/Feature/AdminOrderStatusTest.php), [ReleaseUnpaidOrdersTest](tests/Feature/ReleaseUnpaidOrdersTest.php) |
+| eSewa: signed fields, HMAC (`hash_equals()`), status API and amount must all match, otherwise the payment is rejected | `PaymentService` | [SecurityTest](tests/Feature/SecurityTest.php) |
+| Khalti: lookup must be `Completed` with the exact amount in paisa; customers are only redirected to `khalti.com` | `PaymentService` | [SecurityTest](tests/Feature/SecurityTest.php), [KhaltiInitiateTest](tests/Feature/KhaltiInitiateTest.php) |
+| Payments start only for the owner's unpaid order, and callbacks settle only the owner's order | `PaymentController` | [PaymentInitiationRulesTest](tests/Feature/PaymentInitiationRulesTest.php), [SecurityTest](tests/Feature/SecurityTest.php) |
+| Internal errors are logged, not shown | `CheckoutController` | [CheckoutErrorTest](tests/Feature/CheckoutErrorTest.php) |
+| Content-Security-Policy without inline scripts, SRI hashes for CDN files | `docker/nginx-security-headers.conf` | [ContentSecurityPolicyTest](tests/Feature/ContentSecurityPolicyTest.php) |
+| Production refuses `APP_DEBUG=true`, uses secure cookies, and trusts proxy headers only if configured | `AppServiceProvider`, `config/` | [ProductionSafetyTest](tests/Feature/ProductionSafetyTest.php) |
+| nginx runs only `index.php` and hides dotfiles, databases and logs | `docker/nginx.conf.template` | checked by hand |
+| Demo mode: no admin, sandbox payments only | `DemoMode`, `HideAdminInDemo` | [DemoModeTest](tests/Feature/DemoModeTest.php) |
 
-- **Admin access control**: `AdminMiddleware` redirects guests to `/login` and returns `403 Access denied.` to non-admin users on all `/admin/*` routes.
-- **No published credentials**: seed account passwords come from `SEED_ADMIN_PASSWORD` / `SEED_TEST_PASSWORD`, or are randomly generated with `Str::password(16)` and printed once by the seeder.
-- **Cart ownership**: `CartService` scopes every cart-item update and removal to the current user's (or guest session's) `cart_id`, so one user cannot modify another user's cart items.
-- **Checkout stock locking**: `OrderService::placeOrder()` locks product rows with `lockForUpdate()` inside a database transaction before checking and decrementing stock.
-- **Fail-closed payment verification**:
-  - eSewa: all signed fields must be present, the HMAC signature is compared with `hash_equals()`, the status API must return `COMPLETE` (errors or timeouts reject the payment), and the signed `total_amount` must match the stored payment amount.
-  - Khalti: the lookup API must return `Completed` and `total_amount` (paisa) must equal the stored amount x 100; a wrong amount or a failed lookup (e.g. HTTP 500) leaves the order unpaid. Covered by tests in `tests/Feature/SecurityTest.php`.
-- **Payment callback ownership**: `PaymentController::esewaSuccess()` and `khaltiSuccess()` only accept a callback when the payment's order belongs to the logged-in user; otherwise nothing is changed and the user is redirected with an error. Covered by tests in `tests/Feature/SecurityTest.php`.
-- **No hard-coded gateway secrets**: keys are read via `config/services.php` from the environment only.
-
-Security regression tests live in `tests/Feature/SecurityTest.php`.
+No secrets are stored in the code: gateway keys come from the environment, and seed passwords come from `SEED_*_PASSWORD` or are generated and printed once. The tests also run against PostgreSQL 16 in CI.
 
 ---
 
