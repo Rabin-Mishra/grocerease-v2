@@ -56,6 +56,23 @@ class Order extends Model
         return $this->hasOne(Payment::class)->latestOfMany();
     }
 
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    // ── State ─────────────────────────────────────
+
+    /**
+     * True while the customer may still pay this order through its gateway.
+     */
+    public function awaitsOnlinePayment(): bool
+    {
+        return in_array($this->payment_method, ['esewa', 'khalti'], true)
+            && $this->payment_status === 'pending'
+            && $this->order_status !== 'cancelled';
+    }
+
     // ── Accessors ─────────────────────────────────
 
     protected function statusBadgeColor(): Attribute

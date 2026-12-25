@@ -44,3 +44,12 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - `toPaisa()` moved from `PaymentController` to `PaymentService` (unchanged) and is now used for initiation as well as verification.
 
 - `php artisan test`: passed 29, assertions 132
+
+### fix(A-4): only start payments for payable orders and reuse pending attempts
+
+- Initiation needs the owner (403 otherwise), `payment_status = pending`, a matching `payment_method` and an order that isn't cancelled.
+- Khalti: the pending row and its link are reused until Khalti's `expires_at`. eSewa: reused for 60 seconds only, because I could not verify whether eSewa accepts a repeated `transaction_uuid` (`TODO(verify)` in `PaymentService`). Alternative: a longer window, once verified.
+- The eSewa failure URL now carries the order ID, so a cancelled attempt is closed and the customer returns to the order.
+- "Pay now" button on the order page for pending online orders. A missing eSewa key now gives an error message instead of a 500 page.
+
+- `php artisan test`: passed 41, assertions 191

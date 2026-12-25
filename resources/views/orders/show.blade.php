@@ -89,6 +89,12 @@
                         <span class="text-muted">Payment Status</span>
                         <span class="badge {{ $order->payment_status === 'paid' ? 'bg-success' : 'bg-warning' }}">{{ ucfirst($order->payment_status) }}</span>
                     </div>
+
+                    @if($order->awaitsOnlinePayment())
+                        <a href="{{ route("payment.{$order->payment_method}.initiate", $order) }}" class="btn btn-success w-100">
+                            <i class="fa-solid fa-credit-card me-1"></i> Pay now
+                        </a>
+                    @endif
                 </div>
             </div>
 

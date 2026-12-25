@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\Order;
+use App\Models\Payment;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -17,11 +19,48 @@ class PaymentService
     private const ESEWA_REQUIRED_SIGNED_FIELDS = ['total_amount', 'transaction_uuid', 'product_code'];
 
     /**
+     * How long a pending eSewa attempt is reused. Long enough for a refresh or a
+     * double click, short because eSewa may refuse a transaction_uuid it has
+     * already seen, which would block a genuine retry.
+     * TODO(verify): eSewa's rule for repeated transaction_uuid values. Their docs
+     * (https://developer.esewa.com.np/pages/Epay) were unreachable when written.
+     */
+    private const ESEWA_REUSE_SECONDS = 60;
+
+    /**
+     * The order's latest pending payment, if the customer can still complete it.
+     */
+    public function usablePendingPayment(Order $order): ?Payment
+    {
+        $payment = $order->payments()
+            ->where('provider', $order->payment_method)
+            ->where('status', 'pending')
+            ->latest('id')
+            ->first();
+
+        if ($payment === null || $this->toPaisa($payment->amount) !== $this->toPaisa($order->total)) {
+            return null;
+        }
+
+        if ($payment->provider === 'esewa') {
+            return $payment->created_at->gt(now()->subSeconds(self::ESEWA_REUSE_SECONDS)) ? $payment : null;
+        }
+
+        // Khalti tells us until when its link works; keep a minute of margin.
+        $expiresAt = $payment->provider_response['expires_at'] ?? null;
+        $usable = $this->isKhaltiUrl($payment->provider_response['payment_url'] ?? null)
+            && $expiresAt !== null
+            && Carbon::parse($expiresAt)->gt(now()->addMinute());
+
+        return $usable ? $payment : null;
+    }
+
+    /**
      * eSewa Initiate
      */
-    public function initiateEsewa(Order $order): array
+    public function initiateEsewa(Order $order, ?string $transactionUuid = null): array
     {
-        $transactionUuid = $order->id . '-' . time();
+        $transactionUuid ??= $order->id . '-' . time() . '-' . random_int(1000, 9999);
         $totalAmount = $order->total;
         $productCode = config('services.esewa.product_code');
         $secretKey = $this->esewaSecretKey();
@@ -44,7 +83,7 @@ class PaymentService
             'product_service_charge' => 0,
             'product_delivery_charge' => $order->shipping_fee,
             'success_url' => route('payment.esewa.success'),
-            'failure_url' => route('payment.esewa.failure'),
+            'failure_url' => route('payment.esewa.failure', ['order' => $order->id]),
             'signed_field_names' => $signedFieldNames,
             'signature' => $signature,
             'url' => config('services.esewa.payment_url'),

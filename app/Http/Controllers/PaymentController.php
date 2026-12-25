@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Services\PaymentService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class PaymentController extends Controller
@@ -20,19 +21,29 @@ class PaymentController extends Controller
 
     public function initiateEsewa(Order $order)
     {
-        if ($order->user_id !== auth()->id()) {
-            abort(403);
+        if ($blocked = $this->blockUnlessPayable($order, 'esewa')) {
+            return $blocked;
         }
 
-        $formData = $this->paymentService->initiateEsewa($order);
+        try {
+            $pending = $this->paymentService->usablePendingPayment($order);
+            $formData = $this->paymentService->initiateEsewa($order, $pending?->transaction_id);
+        } catch (\Exception $e) {
+            report($e);
 
-        Payment::create([
-            'order_id' => $order->id,
-            'provider' => 'esewa',
-            'transaction_id' => $formData['transaction_uuid'],
-            'amount' => $order->total,
-            'status' => 'pending',
-        ]);
+            return redirect()->route('orders.show', $order)
+                ->with('error', 'Could not start the eSewa payment. Please try again.');
+        }
+
+        if (! $pending) {
+            Payment::create([
+                'order_id' => $order->id,
+                'provider' => 'esewa',
+                'transaction_id' => $formData['transaction_uuid'],
+                'amount' => $order->total,
+                'status' => 'pending',
+            ]);
+        }
 
         return view('payment.esewa_redirect', compact('formData'));
     }
@@ -85,8 +96,18 @@ class PaymentController extends Controller
         return redirect()->route('orders.index')->with('error', 'Payment verification failed.');
     }
 
-    public function esewaFailure()
+    public function esewaFailure(Request $request)
     {
+        $order = Order::where('user_id', auth()->id())->find((int) $request->query('order'));
+
+        if ($order) {
+            // Close the attempt so "Pay now" starts a new one. If eSewa confirms this
+            // attempt later after all, a verified callback can still complete it.
+            $order->payments()->where('provider', 'esewa')->where('status', 'pending')->update(['status' => 'failed']);
+
+            return redirect()->route('orders.show', $order)->with('error', 'Payment cancelled or failed.');
+        }
+
         return redirect()->route('orders.index')->with('error', 'Payment cancelled or failed.');
     }
 
@@ -94,11 +115,15 @@ class PaymentController extends Controller
 
     public function initiateKhalti(Order $order)
     {
-        if ($order->user_id !== auth()->id()) {
-            abort(403);
+        if ($blocked = $this->blockUnlessPayable($order, 'khalti')) {
+            return $blocked;
         }
 
         try {
+            if ($pending = $this->paymentService->usablePendingPayment($order)) {
+                return redirect()->away($pending->provider_response['payment_url']);
+            }
+
             $khalti = $this->paymentService->initiateKhalti($order);
 
             Payment::create([
@@ -107,6 +132,7 @@ class PaymentController extends Controller
                 'transaction_id' => $khalti['pidx'],
                 'amount' => $order->total,
                 'status' => 'pending',
+                'provider_response' => $khalti,
             ]);
 
             return redirect()->away($khalti['payment_url']);
@@ -170,6 +196,22 @@ class PaymentController extends Controller
 
         return redirect()->route('orders.show', ['order' => $payment->order_id, 'failed' => 1])
             ->with('error', 'Payment verification failed.');
+    }
+
+    /**
+     * Only the owner may start a payment (403), and only for an unpaid,
+     * uncancelled order that was placed with this gateway.
+     */
+    private function blockUnlessPayable(Order $order, string $provider): ?RedirectResponse
+    {
+        abort_unless((int) $order->user_id === (int) auth()->id(), 403);
+
+        if ($order->payment_method === $provider && $order->awaitsOnlinePayment()) {
+            return null;
+        }
+
+        return redirect()->route('orders.show', $order)
+            ->with('error', 'This order cannot be paid with the selected method.');
     }
 
     /**
