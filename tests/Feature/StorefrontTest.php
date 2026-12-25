@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -30,5 +31,17 @@ class StorefrontTest extends TestCase
 
         $this->get(route('products.show', $product->slug))->assertOk()->assertSee(asset('images/placeholder.jpg'));
         $this->assertFileExists(public_path('images/placeholder.jpg'));
+    }
+
+    public function test_search_ignores_case_in_titles_and_keywords(): void
+    {
+        Product::factory()->create(['title' => 'Golden Papaya', 'keywords' => 'Mewa', 'status' => 'active']);
+
+        foreach (['/search?q=pApAyA', '/search?q=mEWA', '/products?search=PAPAYA'] as $url) {
+            $this->get($url)->assertOk()->assertSee('Golden Papaya');
+        }
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->get('/admin/products?search=PAPAYA')->assertOk()->assertSee('Golden Papaya');
     }
 }

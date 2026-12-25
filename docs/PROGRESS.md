@@ -127,3 +127,10 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - Checkout also refuses products that were deactivated after being added.
 
 - `php artisan test`: passed 64, assertions 304
+
+### fix(A-15,A-16): remove dead queries and make search case-insensitive
+
+- Removed the unused `getHomepageProducts()` and `getFeaturedCategories()`; the second one fails on PostgreSQL.
+- Storefront and admin search use `whereLike`: `ILIKE` on PostgreSQL, `LIKE` on SQLite.
+
+- `php artisan test`: passed 65, assertions 312

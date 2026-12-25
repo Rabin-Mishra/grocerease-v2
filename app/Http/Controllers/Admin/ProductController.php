@@ -20,7 +20,7 @@ class ProductController extends Controller
         $query = Product::with(['category', 'brand', 'primaryImage'])->latest();
 
         if ($request->has('search') && $request->search != '') {
-            $query->where('title', 'like', '%' . $request->search . '%');
+            $query->whereLike('title', '%' . $request->search . '%');
         }
 
         $products = $query->paginate(20);

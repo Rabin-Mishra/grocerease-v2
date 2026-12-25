@@ -2,22 +2,12 @@
 
 namespace App\Services;
 
-use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Builder;
 
 class ProductService
 {
-    public function getHomepageProducts(int $limit = 12): Collection
-    {
-        return Product::where('status', 'active')
-            ->inRandomOrder()
-            ->take($limit)
-            ->with(['primaryImage', 'category'])
-            ->get();
-    }
-
     public function getAllProducts(array $filters = []): LengthAwarePaginator
     {
         $query = Product::where('status', 'active')->with('primaryImage');
@@ -39,10 +29,7 @@ class ProductService
         }
 
         if (!empty($filters['search'])) {
-            $query->where(function ($q) use ($filters) {
-                $q->where('title', 'like', '%' . $filters['search'] . '%')
-                  ->orWhere('keywords', 'like', '%' . $filters['search'] . '%');
-            });
+            $this->whereMatches($query, $filters['search']);
         }
 
         return $query->paginate(16)->withQueryString();
@@ -58,19 +45,18 @@ class ProductService
 
     public function searchProducts(string $search): LengthAwarePaginator
     {
-        return Product::where('status', 'active')
-            ->where(function ($q) use ($search) {
-                $q->where('title', 'like', '%' . $search . '%')
-                  ->orWhere('keywords', 'like', '%' . $search . '%');
-            })
-            ->with('primaryImage')
-            ->paginate(16)->withQueryString();
+        $query = Product::where('status', 'active')->with('primaryImage');
+
+        return $this->whereMatches($query, $search)->paginate(16)->withQueryString();
     }
 
-    public function getFeaturedCategories(): Collection
+    /**
+     * Case-insensitive on every database (ILIKE on PostgreSQL, LIKE on SQLite).
+     */
+    private function whereMatches(Builder $query, string $search): Builder
     {
-        return Category::withCount(['products' => function ($query) {
-            $query->where('status', 'active');
-        }])->having('products_count', '>', 0)->get();
+        return $query->where(fn ($q) => $q
+            ->whereLike('title', "%{$search}%")
+            ->orWhereLike('keywords', "%{$search}%"));
     }
 }
