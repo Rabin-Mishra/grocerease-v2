@@ -239,3 +239,10 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - `docker-compose.dev.yml`: added the missing `REDIS_HOST`.
 
 - `php artisan test`: 93 passed (586 assertions)
+
+### chore: remove the unused Vercel and Nixpacks configuration
+
+- `nixpacks.toml`, `vercel.json` and `api/`: a search of the repository found references only between these files themselves, in `.gitignore` (`.vercel`) and in the analysis document.
+- The Dockerfile `LABEL maintainer` was corrected in the previous commit.
+
+- `php artisan test`: 93 passed (586 assertions)
