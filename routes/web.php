@@ -60,10 +60,10 @@ Route::delete('/cart/remove/{id}', [CartController::class, 'remove'])->name('car
 // ──────────────────────────────────────────────
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'showForm'])->name('login');
-    Route::post('/login', [LoginController::class, 'login'])->name('login.store');
+    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:auth')->name('login.store');
 
     Route::get('/register', [RegisterController::class, 'showForm'])->name('register');
-    Route::post('/register', [RegisterController::class, 'register'])->name('register.store');
+    Route::post('/register', [RegisterController::class, 'register'])->middleware('throttle:auth')->name('register.store');
 });
 
 // ──────────────────────────────────────────────
@@ -74,18 +74,18 @@ Route::middleware('auth')->group(function () {
 
     // Checkout
     Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
-    Route::post('/checkout/place-order', [CheckoutController::class, 'placeOrder'])->name('checkout.placeOrder');
+    Route::post('/checkout/place-order', [CheckoutController::class, 'placeOrder'])->middleware('throttle:checkout')->name('checkout.placeOrder');
 
     // Orders
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
 
     // Payments
-    Route::get('/payment/{order}/esewa/initiate', [PaymentController::class, 'initiateEsewa'])->name('payment.esewa.initiate');
-    Route::get('/payment/esewa/success', [PaymentController::class, 'esewaSuccess'])->name('payment.esewa.success');
-    Route::get('/payment/esewa/failure', [PaymentController::class, 'esewaFailure'])->name('payment.esewa.failure');
-    Route::get('/payment/{order}/khalti/initiate', [PaymentController::class, 'initiateKhalti'])->name('payment.khalti.initiate');
-    Route::get('/payment/khalti/success', [PaymentController::class, 'khaltiSuccess'])->name('payment.khalti.success');
+    Route::get('/payment/{order}/esewa/initiate', [PaymentController::class, 'initiateEsewa'])->middleware('throttle:checkout')->name('payment.esewa.initiate');
+    Route::get('/payment/esewa/success', [PaymentController::class, 'esewaSuccess'])->middleware('throttle:payment-callback')->name('payment.esewa.success');
+    Route::get('/payment/esewa/failure', [PaymentController::class, 'esewaFailure'])->middleware('throttle:payment-callback')->name('payment.esewa.failure');
+    Route::get('/payment/{order}/khalti/initiate', [PaymentController::class, 'initiateKhalti'])->middleware('throttle:checkout')->name('payment.khalti.initiate');
+    Route::get('/payment/khalti/success', [PaymentController::class, 'khaltiSuccess'])->middleware('throttle:payment-callback')->name('payment.khalti.success');
 });
 
 // Redirect /admin to /admin/dashboard

@@ -134,3 +134,10 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - Storefront and admin search use `whereLike`: `ILIKE` on PostgreSQL, `LIKE` on SQLite.
 
 - `php artisan test`: passed 65, assertions 312
+
+### fix(A-10): rate-limit login, registration, checkout and payment callbacks
+
+- Login and registration: 5/min per IP + identifier. Added on top: 20/min per IP, otherwise changing the identifier would bypass the limit.
+- Checkout and payment initiation: 10/min per user, shared. Callbacks: 30/min per IP. Excess requests get 429.
+
+- `php artisan test`: passed 70, assertions 393
