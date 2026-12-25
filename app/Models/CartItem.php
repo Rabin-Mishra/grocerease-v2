@@ -17,6 +17,9 @@ class CartItem extends Model
         'quantity',
     ];
 
+    /** Changing an item marks the cart as recently used (see carts:prune-guests). */
+    protected $touches = ['cart'];
+
     protected function casts(): array
     {
         return [

@@ -19,12 +19,12 @@ class OrderService
         $this->cartService = $cartService;
     }
 
-    public function placeOrder(User $user, Cart $cart, array $checkoutData): Order
+    public function placeOrder(User $user, ?Cart $cart, array $checkoutData): Order
     {
         return DB::transaction(function () use ($user, $cart, $checkoutData) {
-            $cart->load('items');
+            $cart?->load('items');
 
-            if ($cart->items->isEmpty()) {
+            if (! $cart || $cart->items->isEmpty()) {
                 throw new CheckoutException('Your cart is empty.');
             }
 

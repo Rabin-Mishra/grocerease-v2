@@ -11,25 +11,40 @@ use Illuminate\Support\Str;
 
 class CartService
 {
-    public function getOrCreateCart(Request $request): Cart
+    /**
+     * The visitor's existing cart, or null. Never writes to the database, so it
+     * is safe on every page view.
+     */
+    public function findCart(Request $request): ?Cart
     {
         if (auth()->check()) {
-            return Cart::firstOrCreate(['user_id' => auth()->id()]);
+            return Cart::where('user_id', auth()->id())->first();
         }
 
-        $sessionCartId = $request->session()->get('cart_id');
-        
-        if ($sessionCartId) {
-            $cart = Cart::where('session_id', $sessionCartId)->whereNull('user_id')->first();
-            if ($cart) {
-                return $cart;
-            }
+        $sessionCartId = $request->hasSession() ? $request->session()->get('cart_id') : null;
+
+        return $sessionCartId
+            ? Cart::where('session_id', $sessionCartId)->whereNull('user_id')->first()
+            : null;
+    }
+
+    /**
+     * Only for adding items: everything else must use findCart().
+     */
+    public function getOrCreateCart(Request $request): Cart
+    {
+        if ($cart = $this->findCart($request)) {
+            return $cart;
+        }
+
+        if (auth()->check()) {
+            return Cart::firstOrCreate(['user_id' => auth()->id()]);
         }
 
         $newSessionId = (string) Str::uuid();
         $cart = Cart::create(['session_id' => $newSessionId]);
         $request->session()->put('cart_id', $newSessionId);
-        
+
         return $cart;
     }
 
@@ -62,14 +77,14 @@ class CartService
 
     public function removeItem(Request $request, int $cartItemId): void
     {
-        $cart = $this->getOrCreateCart($request);
-        CartItem::where('id', $cartItemId)->where('cart_id', $cart->id)->delete();
+        $this->findCart($request)?->items()->where('id', $cartItemId)->delete();
     }
 
     public function updateQuantity(Request $request, int $cartItemId, int $qty): void
     {
-        $cart = $this->getOrCreateCart($request);
-        $cartItem = CartItem::where('id', $cartItemId)->where('cart_id', $cart->id)->firstOrFail();
+        $cartItem = CartItem::where('id', $cartItemId)
+            ->where('cart_id', $this->findCart($request)?->id)
+            ->firstOrFail();
         
         if ($qty < 1) {
             $qty = 1;
@@ -83,23 +98,19 @@ class CartService
 
     public function getCartWithItems(Request $request): ?Cart
     {
-        $cart = $this->getOrCreateCart($request);
-        $cart->load(['items.product.primaryImage']);
-        return $cart;
+        return $this->findCart($request)?->load(['items.product.primaryImage']);
     }
 
     public function getItemCount(Request $request): int
     {
-        $cart = $this->getOrCreateCart($request);
-        return CartItem::where('cart_id', $cart->id)->sum('quantity') ?: 0;
+        return (int) ($this->findCart($request)?->items()->sum('quantity') ?? 0);
     }
 
     public function getSubtotal(Request $request): float
     {
-        $cart = $this->getOrCreateCart($request);
         $subtotal = 0;
-        
-        foreach ($cart->items as $item) {
+
+        foreach ($this->findCart($request)?->items ?? [] as $item) {
             $unitPrice = $item->product->price ?? $item->price;
             $subtotal += $unitPrice * $item->quantity;
         }

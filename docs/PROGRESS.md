@@ -93,3 +93,10 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - The featured list and the category/brand product counts ignore inactive products.
 
 - `php artisan test`: passed 51, assertions 248
+
+### fix(A-7): stop creating carts on page views and prune stale guest carts
+
+- `CartService::findCart()` is read-only and used for counting, viewing, updating and removing. Only adding an item creates a cart.
+- New daily command `carts:prune-guests` deletes guest carts unchanged for 7 days. Changing an item counts as using the cart.
+
+- `php artisan test`: passed 55, assertions 264
