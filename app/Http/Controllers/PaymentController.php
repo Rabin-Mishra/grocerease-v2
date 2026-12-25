@@ -58,7 +58,7 @@ class PaymentController extends Controller
 
             if ($payment && $payment->status !== 'completed') {
                 // The signed amount must equal what we asked the customer to pay.
-                if ($this->toPaisa($decodedData['total_amount'] ?? null) !== $this->toPaisa($payment->amount)) {
+                if ($this->paymentService->toPaisa($decodedData['total_amount'] ?? null) !== $this->paymentService->toPaisa($payment->amount)) {
                     $payment->update([
                         'status' => 'failed',
                         'provider_response' => $decodedData,
@@ -144,7 +144,7 @@ class PaymentController extends Controller
         $amountMatches = $lookup !== null
             && isset($lookup['total_amount'])
             && is_numeric($lookup['total_amount'])
-            && (int) $lookup['total_amount'] === $this->toPaisa($payment->amount);
+            && (int) $lookup['total_amount'] === $this->paymentService->toPaisa($payment->amount);
 
         if ($amountMatches) {
             if ($payment->status !== 'completed') {
@@ -184,23 +184,5 @@ class PaymentController extends Controller
         return $order !== null
             && auth()->check()
             && (int) $order->user_id === (int) auth()->id();
-    }
-
-    /**
-     * Convert a rupee amount (e.g. "1,150.0" or 1150) to integer paisa, so
-     * amounts are compared exactly at 2-decimal precision. Returns null for
-     * anything that is not a number, which never equals a stored amount.
-     */
-    private function toPaisa(mixed $amount): ?int
-    {
-        if (is_string($amount)) {
-            $amount = str_replace(',', '', trim($amount));
-        }
-
-        if (!is_numeric($amount)) {
-            return null;
-        }
-
-        return (int) round(((float) $amount) * 100);
     }
 }

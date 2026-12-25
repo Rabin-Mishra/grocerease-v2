@@ -157,8 +157,8 @@ class PaymentService
 
         $initiateUrl = config('services.khalti.initiate_url');
 
-        // amount in paisa
-        $amountInPaisa = $order->total * 100;
+        // Khalti requires an integer number of paisa.
+        $amountInPaisa = $this->toPaisa($order->total);
 
         $response = Http::timeout(15)->withHeaders([
             'Authorization' => "key {$secretKey}",
@@ -229,6 +229,24 @@ class PaymentService
         }
 
         return null;
+    }
+
+    /**
+     * Convert a rupee amount (e.g. "1,150.0" or 1150) to integer paisa, so
+     * amounts are compared exactly at 2-decimal precision. Returns null for
+     * anything that is not a number, which never equals a stored amount.
+     */
+    public function toPaisa(mixed $amount): ?int
+    {
+        if (is_string($amount)) {
+            $amount = str_replace(',', '', trim($amount));
+        }
+
+        if (!is_numeric($amount)) {
+            return null;
+        }
+
+        return (int) round(((float) $amount) * 100);
     }
 
     /**

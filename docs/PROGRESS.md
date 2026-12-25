@@ -38,3 +38,9 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - A failed initiation returns to the order page and is logged. It used `back()`, which led to a checkout page with an empty cart.
 
 - `php artisan test`: passed 28, assertions 131
+
+### fix(A-2): send Khalti amounts as integer paisa
+
+- `toPaisa()` moved from `PaymentController` to `PaymentService` (unchanged) and is now used for initiation as well as verification.
+
+- `php artisan test`: passed 29, assertions 132

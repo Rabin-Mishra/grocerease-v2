@@ -58,6 +58,17 @@ class KhaltiInitiateTest extends TestCase
         $this->assertSame(0, Payment::count());
     }
 
+    public function test_amount_is_sent_as_integer_paisa(): void
+    {
+        Http::fake([self::INITIATE_URL => Http::response(['pidx' => 'p', 'payment_url' => 'https://test-pay.khalti.com/?pidx=p'])]);
+        // 1149.99 * 100 is 114998.99999999999 as a float.
+        $order = $this->khaltiOrder('1149.99');
+
+        $this->actingAs($order->user)->get(route('payment.khalti.initiate', $order));
+
+        Http::assertSent(fn (Request $request) => $request['amount'] === 114999);
+    }
+
     private function khaltiOrder(string $total): Order
     {
         return Order::create([
