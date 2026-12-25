@@ -106,3 +106,9 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - Removed `create` from both resource routes and controllers. The create forms are already on the index pages, so adding two more views would have been the larger change with no benefit.
 
 - `php artisan test`: passed 56, assertions 276
+
+### fix(A-9): point the image fallback at the existing placeholder.jpg
+
+- All views referenced `placeholder.png`, which does not exist.
+
+- `php artisan test`: passed 57, assertions 279

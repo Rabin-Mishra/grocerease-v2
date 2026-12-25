@@ -50,7 +50,7 @@
                         @forelse($products as $product)
                         <tr>
                             <td class="ps-4">
-                                <img src="{{ optional($product->primaryImage)->image_url ?? asset('images/placeholder.png') }}" class="rounded border bg-white p-1" style="width: 50px; height: 50px; object-fit: contain;">
+                                <img src="{{ optional($product->primaryImage)->image_url ?? asset('images/placeholder.jpg') }}" class="rounded border bg-white p-1" style="width: 50px; height: 50px; object-fit: contain;">
                             </td>
                             <td>
                                 <div class="fw-bold">{{ Str::limit($product->title, 40) }}</div>

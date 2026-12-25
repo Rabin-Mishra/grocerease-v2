@@ -23,4 +23,12 @@ class StorefrontTest extends TestCase
 
         $this->assertSame(1, $response->viewData('categories')->find($category->id)->products_count);
     }
+
+    public function test_products_without_an_image_use_an_existing_placeholder(): void
+    {
+        $product = Product::factory()->create(['status' => 'active']);
+
+        $this->get(route('products.show', $product->slug))->assertOk()->assertSee(asset('images/placeholder.jpg'));
+        $this->assertFileExists(public_path('images/placeholder.jpg'));
+    }
 }

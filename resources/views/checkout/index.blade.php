@@ -120,7 +120,7 @@
                                 @endphp
                                 <div class="d-flex justify-content-between mb-3 border-bottom pb-2">
                                     <div class="d-flex align-items-center">
-                                        <img src="{{ optional($item->product->primaryImage)->image_url ?? asset('images/placeholder.png') }}" class="rounded me-2 border" style="width: 40px; height: 40px; object-fit: contain;">
+                                        <img src="{{ optional($item->product->primaryImage)->image_url ?? asset('images/placeholder.jpg') }}" class="rounded me-2 border" style="width: 40px; height: 40px; object-fit: contain;">
                                         <div>
                                             <div class="fw-bold small">{{ Str::limit($item->product->title ?? 'Unknown', 25) }} <span class="text-muted">x{{ $item->quantity }}</span></div>
                                             @if($isOut)

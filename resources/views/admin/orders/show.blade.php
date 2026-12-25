@@ -32,7 +32,7 @@
                                 <tr>
                                     <td class="ps-4">
                                         <div class="d-flex align-items-center">
-                                            <img src="{{ optional($item->product->primaryImage)->image_url ?? asset('images/placeholder.png') }}" class="rounded border p-1 me-3 bg-white" style="width: 50px; height: 50px; object-fit: contain;">
+                                            <img src="{{ optional($item->product->primaryImage)->image_url ?? asset('images/placeholder.jpg') }}" class="rounded border p-1 me-3 bg-white" style="width: 50px; height: 50px; object-fit: contain;">
                                             <div>
                                                 <div class="fw-bold">{{ $item->product_title }}</div>
                                                 <div class="small text-muted">ID: {{ $item->product_id }}</div>

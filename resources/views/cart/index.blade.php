@@ -27,7 +27,7 @@
                                     <tr>
                                         <td class="ps-4">
                                             <div class="d-flex align-items-center">
-                                                <img src="{{ optional($item->product->primaryImage)->image_url ?? asset('images/placeholder.png') }}" class="rounded me-3 border bg-white p-1" style="width: 60px; height: 60px; object-fit: contain;" alt="{{ $item->product->title ?? 'Product' }}">
+                                                <img src="{{ optional($item->product->primaryImage)->image_url ?? asset('images/placeholder.jpg') }}" class="rounded me-3 border bg-white p-1" style="width: 60px; height: 60px; object-fit: contain;" alt="{{ $item->product->title ?? 'Product' }}">
                                                 <div>
                                                     <a href="{{ $item->product ? route('products.show', $item->product->slug) : '#' }}" class="text-dark text-decoration-none fw-bold">
                                                         {{ $item->product->title ?? 'Unknown Product' }}

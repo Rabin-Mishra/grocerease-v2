@@ -32,7 +32,7 @@
                         @foreach($order->items as $item)
                         <li class="list-group-item p-4">
                             <div class="d-flex">
-                                <img src="{{ optional($item->product->primaryImage)->image_url ?? asset('images/placeholder.png') }}" class="rounded border p-1 me-3" style="width: 80px; height: 80px; object-fit: contain;">
+                                <img src="{{ optional($item->product->primaryImage)->image_url ?? asset('images/placeholder.jpg') }}" class="rounded border p-1 me-3" style="width: 80px; height: 80px; object-fit: contain;">
                                 <div class="flex-grow-1">
                                     <h6 class="fw-bold mb-1">{{ $item->product_title }}</h6>
                                     <p class="text-muted small mb-0">Rs. {{ number_format($item->unit_price, 2) }} × {{ $item->quantity }}</p>
