@@ -153,3 +153,15 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - `composer remove laravel/sanctum` and `HasApiTokens`. No other package version changed in `composer.lock`.
 
 - `php artisan test`: passed 72, assertions 399
+
+> From here on the full suite is run as five parallel `php artisan test` processes, with a check that
+> every listed test ran. Results are the totals of all five.
+
+### fix(F-1): install phpredis and keep build tools out of the image
+
+- phpredis 6.4.0 through PECL. Compilers and `-dev` packages are removed in the same layer: the image shrank from 1.19 GB to 387 MB.
+- GD now has WebP support. The admin form accepts WebP uploads, but the image could not decode them.
+- `docker build`: **succeeds**. `docker compose up` with Postgres 16 and Redis 7: container healthy, homepage and `/up` return 200, sessions/cache are stored in Redis.
+- Verified with one build of the finished Phase 1 Dockerfile (F-1, F-8 and F-10 together), not one build per commit.
+
+- `php artisan test`: 78 passed (504 assertions)

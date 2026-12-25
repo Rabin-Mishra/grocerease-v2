@@ -40,27 +40,33 @@ FROM php:8.3-fpm-alpine AS runtime
 LABEL maintainer="Senior DevOps Engineer <devops@grocerease.com>"
 LABEL description="GrocerEase v2 Production Application Container"
 
-# Install system dependencies & PHP extension build tools
+# Runtime packages only; the -dev packages are removed again below.
 RUN apk add --no-cache \
     nginx \
     supervisor \
     bash \
     curl \
-    git \
-    libpng-dev \
-    libjpeg-turbo-dev \
-    freetype-dev \
-    libzip-dev \
-    libxml2-dev \
-    icu-dev \
-    postgresql-dev \
-    sqlite-dev \
-    shadow \
-    tzdata \
-    fcgi
+    freetype \
+    icu-libs \
+    libjpeg-turbo \
+    libpng \
+    libpq \
+    libwebp \
+    libzip \
+    tzdata
 
-# Configure and install PHP extensions required by Laravel & Intervention Image
-RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
+# PHP extensions not already compiled into the base image, plus phpredis, which
+# the Compose stack needs for cache, sessions and queues.
+RUN apk add --no-cache --virtual .build-deps \
+        $PHPIZE_DEPS \
+        freetype-dev \
+        icu-dev \
+        libjpeg-turbo-dev \
+        libpng-dev \
+        libwebp-dev \
+        libzip-dev \
+        postgresql-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j$(nproc) \
         pdo_pgsql \
         gd \
@@ -68,7 +74,11 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
         intl \
         opcache \
         bcmath \
-        exif
+        exif \
+    && pecl install redis-6.4.0 \
+    && docker-php-ext-enable redis \
+    && apk del --no-network .build-deps \
+    && rm -rf /tmp/pear
 
 # Configure Production PHP settings
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
@@ -79,16 +89,16 @@ COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 WORKDIR /var/www/html
 
 # Copy application source code
-COPY . .
+COPY --chown=www-data:www-data . .
 
 # Copy built vendor dependencies from composer-builder stage
-COPY --from=composer-builder /app/vendor ./vendor
+COPY --chown=www-data:www-data --from=composer-builder /app/vendor ./vendor
 
 # Copy built frontend assets from frontend-builder stage
-COPY --from=frontend-builder /app/public/build ./public/build
+COPY --chown=www-data:www-data --from=frontend-builder /app/public/build ./public/build
 
 # Set permissions for Nginx and PHP-FPM user
-RUN chown -R www-data:www-data /var/www/html \
+RUN chown www-data:www-data /var/www/html \
     && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache \
     && chmod +x /var/www/html/docker/entrypoint.sh
 
