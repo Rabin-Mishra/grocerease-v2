@@ -78,18 +78,7 @@ class PaymentController extends Controller
                     return redirect()->route('orders.index')->with('error', 'Payment verification failed.');
                 }
 
-                $payment->update([
-                    'status' => 'completed',
-                    'provider_response' => $decodedData,
-                    'verified_at' => now(),
-                ]);
-
-                $payment->order->update([
-                    'payment_status' => 'paid',
-                ]);
-
-                return redirect()->route('orders.show', ['order' => $payment->order_id, 'paid' => 1])
-                    ->with('success', 'Payment successful!');
+                return $this->paymentCompleted($this->paymentService->completePayment($payment, $decodedData));
             }
         }
 
@@ -173,20 +162,7 @@ class PaymentController extends Controller
             && (int) $lookup['total_amount'] === $this->paymentService->toPaisa($payment->amount);
 
         if ($amountMatches) {
-            if ($payment->status !== 'completed') {
-                $payment->update([
-                    'status' => 'completed',
-                    'provider_response' => $request->all(),
-                    'verified_at' => now(),
-                ]);
-
-                $payment->order->update([
-                    'payment_status' => 'paid',
-                ]);
-            }
-
-            return redirect()->route('orders.show', ['order' => $payment->order_id, 'paid' => 1])
-                ->with('success', 'Payment successful!');
+            return $this->paymentCompleted($this->paymentService->completePayment($payment, $request->all()));
         }
 
         // Never downgrade a payment that was already verified.
@@ -196,6 +172,17 @@ class PaymentController extends Controller
 
         return redirect()->route('orders.show', ['order' => $payment->order_id, 'failed' => 1])
             ->with('error', 'Payment verification failed.');
+    }
+
+    private function paymentCompleted(Order $order): RedirectResponse
+    {
+        if ($order->payment_status === 'refund_due') {
+            return redirect()->route('orders.show', $order)
+                ->with('error', 'Your payment arrived after this order was cancelled. We have recorded it for a refund.');
+        }
+
+        return redirect()->route('orders.show', ['order' => $order->id, 'paid' => 1])
+            ->with('success', 'Payment successful!');
     }
 
     /**

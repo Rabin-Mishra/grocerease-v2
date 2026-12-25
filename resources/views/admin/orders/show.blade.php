@@ -137,7 +137,7 @@
                         <div class="d-flex justify-content-between align-items-center">
                             <span class="text-muted small fw-bold">Payment Status</span>
                             <span class="badge {{ $order->payment_status === 'paid' ? 'bg-success' : 'bg-warning' }} text-uppercase">
-                                {{ $order->payment_status }}
+                                {{ str_replace('_', ' ', $order->payment_status) }}
                             </span>
                         </div>
                         @if($order->payment)

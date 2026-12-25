@@ -84,4 +84,45 @@ class OrderService
             return $order;
         });
     }
+
+    /**
+     * Cancel an order whose online payment never arrived. The conditions are
+     * checked again under a row lock, so running this twice, or at the same time
+     * as a payment callback, restocks the items at most once.
+     */
+    public function cancelUnpaidOrder(Order $order): bool
+    {
+        return DB::transaction(function () use ($order) {
+            $locked = Order::lockForUpdate()->findOrFail($order->id);
+
+            if ($locked->order_status !== 'placed' || ! $locked->awaitsOnlinePayment()) {
+                return false;
+            }
+
+            $this->cancelAndRestock($locked);
+
+            return true;
+        });
+    }
+
+    /**
+     * Must run inside a transaction that holds a lock on the order row.
+     */
+    private function cancelAndRestock(Order $order): void
+    {
+        $items = $order->items()->get();
+
+        // Same lock order as placeOrder(), to avoid deadlocks.
+        $products = Product::whereIn('id', $items->pluck('product_id'))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+
+        foreach ($items as $item) {
+            $products->get($item->product_id)?->increment('stock_quantity', $item->quantity);
+        }
+
+        $order->update(['order_status' => 'cancelled']);
+    }
 }

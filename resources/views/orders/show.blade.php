@@ -87,7 +87,7 @@
                     
                     <div class="d-flex justify-content-between mb-3">
                         <span class="text-muted">Payment Status</span>
-                        <span class="badge {{ $order->payment_status === 'paid' ? 'bg-success' : 'bg-warning' }}">{{ ucfirst($order->payment_status) }}</span>
+                        <span class="badge {{ $order->payment_status === 'paid' ? 'bg-success' : 'bg-warning' }}">{{ ucfirst(str_replace('_', ' ', $order->payment_status)) }}</span>
                     </div>
 
                     @if($order->awaitsOnlinePayment())

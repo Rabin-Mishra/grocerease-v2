@@ -53,3 +53,12 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - "Pay now" button on the order page for pending online orders. A missing eSewa key now gives an error message instead of a 500 page.
 
 - `php artisan test`: passed 41, assertions 191
+
+### fix(A-3): release stock of unpaid online orders after a timeout
+
+- New scheduled command `orders:release-unpaid` (every 5 minutes). It cancels `placed` eSewa/Khalti orders that are still unpaid after `UNPAID_ORDER_TIMEOUT_MINUTES` (default 30) and returns the items to stock. Conditions are re-checked under a row lock, so it is idempotent.
+- A payment attempt newer than the timeout delays the release, up to twice the timeout.
+- **Decision, late payment:** the payment is recorded as completed, the order stays cancelled and gets `payment_status = refund_due`, a critical log line is written, and the customer is told. Alternative: reopen the order if stock allows; rejected because it could oversell or surprise the customer.
+- Known limit: if a customer pays but never returns to the site, no callback arrives and the order is cancelled. A gateway lookup before cancelling would close that gap; not added here.
+
+- `php artisan test`: passed 46, assertions 215

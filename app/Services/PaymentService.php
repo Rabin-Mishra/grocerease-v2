@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Order;
 use App\Models\Payment;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -53,6 +54,42 @@ class PaymentService
             && Carbon::parse($expiresAt)->gt(now()->addMinute());
 
         return $usable ? $payment : null;
+    }
+
+    /**
+     * Record a payment that the gateway has confirmed. Safe to call repeatedly.
+     *
+     * If the order was cancelled in the meantime its stock is already released, so
+     * it stays cancelled and becomes "refund_due" for staff to refund by hand.
+     */
+    public function completePayment(Payment $payment, array $providerResponse): Order
+    {
+        return DB::transaction(function () use ($payment, $providerResponse) {
+            // Same lock order as OrderService: the order row first.
+            $order = Order::lockForUpdate()->findOrFail($payment->order_id);
+            $payment = Payment::lockForUpdate()->findOrFail($payment->id);
+
+            if ($payment->status === 'completed') {
+                return $order;
+            }
+
+            $payment->update([
+                'status' => 'completed',
+                'provider_response' => $providerResponse,
+                'verified_at' => now(),
+            ]);
+
+            if ($order->payment_status === 'paid') {
+                Log::critical('Order was paid twice; refund the extra payment.', ['order_id' => $order->id, 'payment_id' => $payment->id]);
+            } elseif ($order->order_status === 'cancelled') {
+                Log::critical('Payment received for a cancelled order; refund due.', ['order_id' => $order->id, 'payment_id' => $payment->id]);
+                $order->update(['payment_status' => 'refund_due']);
+            } else {
+                $order->update(['payment_status' => 'paid']);
+            }
+
+            return $order;
+        });
     }
 
     /**
