@@ -2,13 +2,13 @@
 
 namespace App\Services;
 
+use App\Exceptions\CheckoutException;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Cart;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Exception;
 
 class OrderService
 {
@@ -25,7 +25,7 @@ class OrderService
             $cart->load('items');
 
             if ($cart->items->isEmpty()) {
-                throw new Exception('Cart is empty');
+                throw new CheckoutException('Your cart is empty.');
             }
 
             // Lock every product row in the cart (SELECT ... FOR UPDATE) for the rest
@@ -45,7 +45,7 @@ class OrderService
                 if (!$product || $product->stock_quantity < $item->quantity) {
                     $title = $product->title ?? 'Unknown Product';
                     $stock = $product->stock_quantity ?? 0;
-                    throw new Exception("'{$title}' has only {$stock} left.");
+                    throw new CheckoutException("'{$title}' has only {$stock} left.");
                 }
                 
                 $subtotal += $product->price * $item->quantity;

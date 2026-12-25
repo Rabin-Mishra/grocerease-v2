@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\CheckoutException;
 use App\Models\Address;
 use App\Services\CartService;
 use App\Services\OrderService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Exception;
+use Throwable;
 
 class CheckoutController extends Controller
 {
@@ -96,9 +97,15 @@ class CheckoutController extends Controller
 
             return redirect()->route('orders.show', $order->id);
 
-        } catch (Exception $e) {
+        } catch (CheckoutException $e) {
             DB::rollBack();
+
             return back()->withInput()->with('error', $e->getMessage());
+        } catch (Throwable $e) {
+            DB::rollBack();
+            report($e);
+
+            return back()->withInput()->with('error', 'We could not place your order. Please try again.');
         }
     }
 }

@@ -72,3 +72,10 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - `docs/ANALYSIS.md` is committed as well so the working tree is clean. It lists security findings, so decide whether you want it public before you push.
 
 - `php artisan test`: passed 46, assertions 215
+
+### fix(A-11): show a generic checkout error and log the real one
+
+- Only `CheckoutException` messages (empty cart, not enough stock) reach the customer. Everything else is logged and replaced by a generic message.
+- Also: refreshing a successful eSewa callback now shows the paid order instead of "verification failed".
+
+- `php artisan test`: passed 47, assertions 218

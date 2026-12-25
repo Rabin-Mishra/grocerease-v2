@@ -67,7 +67,12 @@ class PaymentController extends Controller
                 return redirect()->route('orders.index')->with('error', 'Payment verification failed.');
             }
 
-            if ($payment && $payment->status !== 'completed') {
+            // Repeated callback, e.g. the customer refreshed the page.
+            if ($payment && $payment->status === 'completed') {
+                return $this->paymentCompleted($payment->order);
+            }
+
+            if ($payment) {
                 // The signed amount must equal what we asked the customer to pay.
                 if ($this->paymentService->toPaisa($decodedData['total_amount'] ?? null) !== $this->paymentService->toPaisa($payment->amount)) {
                     $payment->update([
