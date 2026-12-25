@@ -274,3 +274,130 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - `docker build`: **succeeds**. In the Compose stack on PostgreSQL, the scheduler itself cancelled and restocked an expired order at exactly the next 5-minute mark.
 
 - `php artisan test`: 93 passed (586 assertions)
+
+---
+
+# Final report
+
+**Status:** Phases 1 to 6 are done, Phase 7 was skipped as instructed. Nothing was pushed, merged or deployed.
+The demo has never run on Koyeb itself, and no payment has been completed against a real sandbox.
+
+## What you must check or decide
+
+1. **Update dependencies before going public.** `composer audit` reports 2 critical (`laravel/framework`, `mtdowling/jmespath.php`) and many high advisories in the locked production packages. You told me not to upgrade Laravel, so I didn't. A dry run would move Laravel 13.9.0 to 13.49.0, still 13.x, but also Guzzle 7 to 8. Suggested: `composer update` on a separate branch, then the full tests.
+2. **eSewa, `TODO(verify)`.** Neither eSewa's documentation nor its sandbox was reachable from this machine.
+   - Sandbox test login (`config/demo.php`): copy it from <https://developer.esewa.com.np/pages/Test-credentials> into the `DEMO_ESEWA_*` variables. Until then the payment page only links there.
+   - Whether eSewa accepts a repeated `transaction_uuid` (`ESEWA_REUSE_SECONDS` in `PaymentService`, now 60).
+   - The existing eSewa form URL, status URL and sandbox key were left as they were, also unverified.
+   - Make one complete sandbox payment, one cancelled payment and one "Pay now" retry.
+3. **Khalti.** Initiation and lookup were tested only against fakes, because no sandbox key was available. Get a key from <https://develop-admin.khalti.com> and make one payment. In your local `.env`, change `KHALTI_INITIATE_URL` and `KHALTI_VERIFY_URL` from `a.khalti.com` to `dev.khalti.com`.
+4. **Koyeb.** Check that the free instance is still offered to new accounts: Koyeb says it is joining Mistral AI, and the pricing page no longer shows the free plan's name. A credit card is needed. The docs are unclear on custom domains for free accounts.
+5. **Start time.** With 0.1 CPU the first response took about 33 s. Everyone who wakes the demo waits about that long, so consider mentioning it next to the link in your applications.
+6. **`docs/ANALYSIS.md` is committed** so that the working tree is clean. It lists every weakness found, and mentions that old admin credentials are in the Git history. Decide whether it should be public before you push.
+7. **Secure cookies** are now the default in production. A Compose deployment without HTTPS needs `SESSION_SECURE_COOKIE=false`, or logins fail.
+8. **Local database:** run `php artisan migrate` once to add the queue tables.
+9. **Documentation you may want to delete:** `grocerease_v2_ultimate_documentation.md`, `grocerease_v2_ultimate_documentation.txt`, `local_testing_guide.md`.
+10. **The frontend build stage** could be removed; it only serves the unused `welcome` page.
+
+## Not fixed, and known limits
+
+- F-4 to F-7 (Terraform, Ansible): Phase 7, skipped. `ansible/playbooks/deploy.yml` still clones the wrong repository.
+- F-9: the dev Compose stack still changes the owner of your checkout to `www-data`. For that reason I did **not** start `docker-compose.dev.yml`; its new port mapping and `REDIS_HOST` are untested.
+- A-19 (extra cart queries), A-20 (strict ID comparison, harmless) and the unused files of A-22 were not in the task list.
+- A customer who pays but never returns to the site gets no callback, so the order is cancelled after the timeout.
+- Cancelling a paid order in the admin area does not flag a refund.
+- The CI workflow passes `actionlint` and its steps were tried locally, but it has not run on GitHub.
+
+## Final test results
+
+- `php artisan test` (SQLite): **93 passed, 586 assertions**. The 25 original tests are all still there; only their formatting changed.
+- Same suite on PostgreSQL 16: **93 passed, 586 assertions**.
+- `docker build`: **succeeds**, 387 MB (1.19 GB before F-1).
+- `docker compose up` with PostgreSQL and Redis: healthy; registration, cart, eSewa checkout, search and the unpaid-order release work.
+
+## Demo mode run (`docker run`, 512 MB limit)
+
+| Check | Result |
+|---|---|
+| Homepage and images | 200, all product images load (checked in Chrome) |
+| `/up` | 200 |
+| `/admin`, `/admin/dashboard`, `/admin/orders` | 404 |
+| "Use demo customer account" login | works |
+| eSewa sandbox redirect | the browser posts to `rc-epay.esewa.com.np`; its answer could not be checked from here |
+| 6th rapid login attempt | 429, counted separately per visitor behind a proxy, and forged `X-Forwarded-For` entries are ignored |
+| Content-Security-Policy | no violations in Chrome on the pages of the whole purchase |
+| Restart | orders gone, catalogue and demo customer back |
+| Live eSewa settings, `APP_DEBUG=true`, or no `APP_KEY` | refuses to start, without printing secrets |
+
+## Memory
+
+| Situation | Used of 512 MB |
+|---|---|
+| Idle | about 52 MB |
+| Right after 200 requests, 8 at a time | about 69 MB |
+| Highest value since start | 86 MB |
+
+## Koyeb settings
+
+Full steps are in [`DEPLOY.md`](../DEPLOY.md).
+
+- Web service from GitHub, **Dockerfile** builder, **Free** instance, Frankfurt.
+- Port **8000**, HTTP, route `/`. Health check: HTTP `/up` on 8000, grace period **180 s**, interval 60 s, timeout 10 s.
+
+```
+APP_DEMO=true
+APP_ENV=production
+APP_DEBUG=false
+APP_NAME=GrocerEase
+APP_KEY={{ secret.APP_KEY }}
+APP_URL=https://{{ KOYEB_PUBLIC_DOMAIN }}
+TRUSTED_PROXIES=*
+DEMO_CUSTOMER_EMAIL=demo@example.com
+DEMO_CUSTOMER_PASSWORD=<generated, shown publicly>
+ESEWA_SECRET_KEY=<sandbox key from .env.example>
+KHALTI_SECRET_KEY={{ secret.KHALTI_SECRET_KEY }}    # optional, sandbox key
+DEMO_ESEWA_ID / _PASSWORD / _MPIN / _TOKEN          # optional, see item 2
+```
+
+## Left on this machine
+
+Test containers were removed. The images `grocerease:*` and three volumes named `grocerease-test_*` (test data only) are
+still there, because the rules forbid `docker volume rm`.
+
+## Commits
+
+`git log --oneline main..HEAD`, without the last commit, which adds this report:
+
+```
+05a6a36 fix(scheduler): wake at the start of every minute
+c2afca1 docs: add DEPLOY.md and bring the README in line with the code
+a53de60 ci: add tests on SQLite and PostgreSQL, Pint, Docker build and audits
+1fdfcff style: apply Pint
+ef13a63 chore: remove the unused Vercel and Nixpacks configuration
+a6ee1fb feat(demo): run on $PORT with little memory and reset the demo data on start
+f498676 feat(demo): add demo mode with banner, demo customer and sandbox guard
+674f194 feat(security): harden nginx
+b1d1d7f feat(security): refuse debug in production, secure cookies, explicit proxy trust
+9d64c8f fix(A-21): add SRI hashes and a Content-Security-Policy
+3a34aaa fix(F-10): commit the npm lockfile, use npm ci and check /up
+2b59d75 fix(F-8): allow four 2 MB product images per request
+27fc791 fix(F-2): add queue tables and make the queue workers optional
+e5fb21a fix(F-1): install phpredis and keep build tools out of the image
+c775be3 fix(A-18): remove unused Sanctum
+f6b8505 fix(A-17): make is_admin impossible to mass-assign
+d4bafc5 fix(A-10): rate-limit login, registration, checkout and payment callbacks
+436d600 fix(A-15,A-16): remove dead queries and make search case-insensitive
+5b17226 fix(A-13,A-14): drop the phantom cart price and unavailable cart items
+917b167 fix(A-12): use one shipping rule for the pages and the order
+d21cf29 fix(A-9): point the image fallback at the existing placeholder.jpg
+d58e789 fix(A-8): remove the brand and category create routes that had no view
+766793b fix(A-7): stop creating carts on page views and prune stale guest carts
+b2d7c59 fix(A-6): show only active products on the homepage
+8196400 fix(A-5): enforce status transitions for cancellation and restock items
+26336fe fix(A-11): show a generic checkout error and log the real one
+6850d55 fix(F-3): make the Docker image build
+cdae7dc fix(A-3): release stock of unpaid online orders after a timeout
+31e4343 fix(A-4): only start payments for payable orders and reuse pending attempts
+7dd7c3a fix(A-2): send Khalti amounts as integer paisa
+05e5da4 fix(A-1): use the payment_url returned by Khalti
+```
