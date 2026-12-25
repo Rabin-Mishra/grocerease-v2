@@ -16,13 +16,13 @@ class DatabaseSeeder extends Seeder
         ]);
 
         // ── Admin User ────────────────────────────
-        User::create([
+        (new User)->forceFill([
             'name' => 'Admin',
             'username' => 'admin',
             'email' => 'admin@grocerease.com',
             'password' => Hash::make($this->seedPassword('SEED_ADMIN_PASSWORD', 'admin@grocerease.com')),
             'is_admin' => true,
-        ]);
+        ])->save();
 
         // ── Test User ─────────────────────────────
         User::create([
@@ -30,7 +30,6 @@ class DatabaseSeeder extends Seeder
             'username' => 'testuser',
             'email' => 'test@grocerease.com',
             'password' => Hash::make($this->seedPassword('SEED_TEST_PASSWORD', 'test@grocerease.com')),
-            'is_admin' => false,
         ]);
     }
 

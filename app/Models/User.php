@@ -14,7 +14,8 @@ class User extends Authenticatable
     use HasApiTokens, HasFactory, Notifiable;
 
     /**
-     * The attributes that are mass assignable.
+     * The attributes that are mass assignable. is_admin is left out on purpose:
+     * it may only be set explicitly (see DatabaseSeeder).
      */
     protected $fillable = [
         'name',
@@ -22,7 +23,6 @@ class User extends Authenticatable
         'email',
         'phone',
         'password',
-        'is_admin',
     ];
 
     /**

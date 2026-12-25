@@ -141,3 +141,9 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - Checkout and payment initiation: 10/min per user, shared. Callbacks: 30/min per IP. Excess requests get 429.
 
 - `php artisan test`: passed 70, assertions 393
+
+### fix(A-17): make is_admin impossible to mass-assign
+
+- Removed from `$fillable`; the seeder sets it explicitly.
+
+- `php artisan test`: passed 72, assertions 399
