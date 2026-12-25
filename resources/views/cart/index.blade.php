@@ -82,7 +82,7 @@
                         </div>
                         
                         @php
-                            $shipping = $subtotal > 2000 ? 0 : 150;
+                            $shipping = \App\Services\OrderService::shippingFee($subtotal);
                             $total = $subtotal + $shipping;
                         @endphp
                         
@@ -99,7 +99,7 @@
                         
                         @if($shipping > 0)
                         <div class="alert alert-info py-2 small mb-4">
-                            <i class="fa-solid fa-circle-info me-1"></i> Add <strong>Rs. {{ number_format(2000 - $subtotal, 2) }}</strong> more for free delivery!
+                            <i class="fa-solid fa-circle-info me-1"></i> Add <strong>Rs. {{ number_format(config('shop.free_shipping_threshold') - $subtotal, 2) }}</strong> more for free delivery!
                         </div>
                         @else
                         <div class="alert alert-success py-2 small mb-4">

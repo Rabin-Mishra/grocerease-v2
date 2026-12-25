@@ -19,6 +19,14 @@ class OrderService
         $this->cartService = $cartService;
     }
 
+    /**
+     * The only shipping rule: used for the order itself and by the cart and checkout pages.
+     */
+    public static function shippingFee(float $subtotal): int
+    {
+        return $subtotal >= config('shop.free_shipping_threshold') ? 0 : config('shop.shipping_fee');
+    }
+
     public function placeOrder(User $user, ?Cart $cart, array $checkoutData): Order
     {
         return DB::transaction(function () use ($user, $cart, $checkoutData) {
@@ -51,7 +59,7 @@ class OrderService
                 $subtotal += $product->price * $item->quantity;
             }
 
-            $shippingFee = $subtotal < 2000 ? 150 : 0;
+            $shippingFee = self::shippingFee($subtotal);
             $total = $subtotal + $shippingFee;
 
             $order = Order::create([

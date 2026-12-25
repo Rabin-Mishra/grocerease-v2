@@ -112,3 +112,10 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - All views referenced `placeholder.png`, which does not exist.
 
 - `php artisan test`: passed 57, assertions 279
+
+### fix(A-12): use one shipping rule for the pages and the order
+
+- `OrderService::shippingFee()` with `config/shop.php` replaces three copies of the rule.
+- **Decision:** exactly Rs. 2000 ships free. That is what customers were already charged; only the pages showed Rs. 150.
+
+- `php artisan test`: passed 60, assertions 294

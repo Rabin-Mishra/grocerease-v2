@@ -139,7 +139,7 @@
                         </div>
                         
                         @php
-                            $shipping = $subtotal > 2000 ? 0 : 150;
+                            $shipping = \App\Services\OrderService::shippingFee($subtotal);
                             $total = $subtotal + $shipping;
                         @endphp
                         
