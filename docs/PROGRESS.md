@@ -252,3 +252,10 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - Formatting only (Laravel preset), so CI can run Pint in test mode.
 
 - `php artisan test`: 93 passed (586 assertions)
+
+### ci: add tests on SQLite and PostgreSQL, Pint, Docker build and audits
+
+- Actions pinned to the SHAs that their v4/v2 tags pointed to today; `contents: read` only. The Docker job also starts the image in demo mode and checks `/up`, the banner and `/admin`.
+- Checked locally: `actionlint` reports nothing, the suite and Pint pass in a clean clone with a fresh `.env.example`, and all tests pass on PostgreSQL 16. The workflow itself has **not** run on GitHub, because nothing was pushed.
+
+- `php artisan test`: 93 passed (586 assertions)
