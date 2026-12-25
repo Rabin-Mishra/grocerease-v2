@@ -172,3 +172,10 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - `RUN_QUEUE_WORKERS` (default `true`) controls the two Supervisor workers. The scheduler always runs. Checked in Compose: both workers start and stay up.
 
 - `php artisan test`: 78 passed (504 assertions)
+
+### fix(F-8): allow four 2 MB product images per request
+
+- `docker/php.ini`: `upload_max_filesize=3M`, `post_max_size=14M`. Checked inside the image. The exact 2 MB limit is still enforced by Laravel's validation.
+- Verified with one build of the finished Phase 1 Dockerfile (F-1, F-8 and F-10 together), not one build per commit.
+
+- `php artisan test`: 78 passed (504 assertions)
