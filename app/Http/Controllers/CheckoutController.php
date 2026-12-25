@@ -15,7 +15,9 @@ use Throwable;
 class CheckoutController extends Controller
 {
     protected CartService $cartService;
+
     protected OrderService $orderService;
+
     protected PaymentService $paymentService;
 
     public function __construct(CartService $cartService, OrderService $orderService, PaymentService $paymentService)
@@ -29,7 +31,7 @@ class CheckoutController extends Controller
     {
         $cart = $this->cartService->getCartWithItems($request);
 
-        if (!$cart || $cart->items->isEmpty()) {
+        if (! $cart || $cart->items->isEmpty()) {
             return redirect()->route('cart.index')->with('error', 'Your cart is empty.');
         }
 
@@ -51,7 +53,7 @@ class CheckoutController extends Controller
         ];
 
         if ($hasAddresses && $request->has('address_id') && $request->address_id !== 'new') {
-            $rules['address_id'] = 'required|exists:addresses,id,user_id,' . $user->id;
+            $rules['address_id'] = 'required|exists:addresses,id,user_id,'.$user->id;
         } else {
             $rules['address_line1'] = 'required|string|max:255';
             $rules['city'] = 'required|string|max:100';
@@ -72,13 +74,13 @@ class CheckoutController extends Controller
                     'address_line1' => $validated['address_line1'],
                     'city' => $validated['city'],
                     'district' => $validated['district'],
-                    'is_default' => !$hasAddresses,
+                    'is_default' => ! $hasAddresses,
                 ]);
                 $addressId = $address->id;
             }
 
             $cart = $this->cartService->getCartWithItems($request);
-            
+
             $checkoutData = [
                 'address_id' => $addressId,
                 'payment_method' => $validated['payment_method'],

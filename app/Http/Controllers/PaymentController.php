@@ -50,7 +50,7 @@ class PaymentController extends Controller
 
     public function esewaSuccess(Request $request)
     {
-        if (!$request->has('data')) {
+        if (! $request->has('data')) {
             return redirect()->route('orders.index')->with('error', 'Invalid payment response.');
         }
 
@@ -63,7 +63,7 @@ class PaymentController extends Controller
                 ->first();
 
             // A callback may only settle the logged-in user's own order.
-            if ($payment && !$this->ownsPayment($payment)) {
+            if ($payment && ! $this->ownsPayment($payment)) {
                 return redirect()->route('orders.index')->with('error', 'Payment verification failed.');
             }
 
@@ -144,17 +144,17 @@ class PaymentController extends Controller
         $pidx = $request->get('pidx');
         $transactionId = $request->get('transaction_id'); // khalti provided tx id
 
-        if (!$pidx) {
+        if (! $pidx) {
             return redirect()->route('orders.index')->with('error', 'Invalid Khalti response.');
         }
 
         $payment = Payment::where('transaction_id', $pidx)->where('provider', 'khalti')->first();
-        if (!$payment) {
+        if (! $payment) {
             return redirect()->route('orders.index')->with('error', 'Payment record not found.');
         }
 
         // A callback may only settle the logged-in user's own order.
-        if (!$this->ownsPayment($payment)) {
+        if (! $this->ownsPayment($payment)) {
             return redirect()->route('orders.index')->with('error', 'Payment verification failed.');
         }
 

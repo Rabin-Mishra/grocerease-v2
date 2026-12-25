@@ -113,7 +113,7 @@ class SecurityTest extends TestCase
         $data = $this->esewaCallbackData($payment->transaction_id, '650.00');
         $data['signature'] = base64_encode(hash_hmac('sha256', 'tampered', 'wrong-key', true));
 
-        $this->actingAs($user)->get('/payment/esewa/success?data=' . urlencode(base64_encode(json_encode($data))))
+        $this->actingAs($user)->get('/payment/esewa/success?data='.urlencode(base64_encode(json_encode($data))))
             ->assertRedirect(route('orders.index'));
 
         $this->assertSame('pending', $order->fresh()->payment_status);
@@ -129,7 +129,7 @@ class SecurityTest extends TestCase
         // Validly signed, but for 1 rupee instead of the stored 650.00.
         $data = $this->signEsewa($this->esewaCallbackData($payment->transaction_id, '1.0'));
 
-        $this->actingAs($user)->get('/payment/esewa/success?data=' . urlencode(base64_encode(json_encode($data))))
+        $this->actingAs($user)->get('/payment/esewa/success?data='.urlencode(base64_encode(json_encode($data))))
             ->assertRedirect(route('orders.index'));
 
         $this->assertSame('pending', $order->fresh()->payment_status);
@@ -143,7 +143,7 @@ class SecurityTest extends TestCase
 
         $data = $this->signEsewa($this->esewaCallbackData($payment->transaction_id, '650.0'));
 
-        $this->actingAs($user)->get('/payment/esewa/success?data=' . urlencode(base64_encode(json_encode($data))))
+        $this->actingAs($user)->get('/payment/esewa/success?data='.urlencode(base64_encode(json_encode($data))))
             ->assertRedirect(route('orders.index'));
 
         Http::assertSentCount(1);
@@ -163,7 +163,7 @@ class SecurityTest extends TestCase
 
         $data = $this->signEsewa($this->esewaCallbackData($payment->transaction_id, '650.0'));
 
-        $this->actingAs($user)->get('/payment/esewa/success?data=' . urlencode(base64_encode(json_encode($data))))
+        $this->actingAs($user)->get('/payment/esewa/success?data='.urlencode(base64_encode(json_encode($data))))
             ->assertRedirect(route('orders.show', ['order' => $order->id, 'paid' => 1]));
 
         Http::assertSent(fn ($request) => str_contains($request->url(), '/transaction/status/')
@@ -183,7 +183,7 @@ class SecurityTest extends TestCase
         // Correct signature, matching amount, status COMPLETE — but sent by a different user.
         $data = $this->signEsewa($this->esewaCallbackData($payment->transaction_id, '650.0'));
 
-        $this->actingAs($otherUser)->get('/payment/esewa/success?data=' . urlencode(base64_encode(json_encode($data))))
+        $this->actingAs($otherUser)->get('/payment/esewa/success?data='.urlencode(base64_encode(json_encode($data))))
             ->assertRedirect(route('orders.index'))
             ->assertSessionHas('error');
 
@@ -203,7 +203,7 @@ class SecurityTest extends TestCase
             'status' => 'Completed',
         ], 200)]);
 
-        $this->actingAs($user)->get('/payment/khalti/success?pidx=' . $payment->transaction_id)
+        $this->actingAs($user)->get('/payment/khalti/success?pidx='.$payment->transaction_id)
             ->assertRedirect(route('orders.show', ['order' => $order->id, 'paid' => 1]));
 
         Http::assertSent(fn ($request) => $request->url() === self::KHALTI_LOOKUP_URL
@@ -222,7 +222,7 @@ class SecurityTest extends TestCase
             'status' => 'Completed',
         ], 200)]);
 
-        $this->actingAs($user)->get('/payment/khalti/success?pidx=' . $payment->transaction_id)
+        $this->actingAs($user)->get('/payment/khalti/success?pidx='.$payment->transaction_id)
             ->assertRedirect(route('orders.show', ['order' => $order->id, 'failed' => 1]));
 
         $this->assertSame('pending', $order->fresh()->payment_status);
@@ -234,7 +234,7 @@ class SecurityTest extends TestCase
         [$user, $order, $payment] = $this->pendingKhaltiOrder('650.00');
         Http::fake([self::KHALTI_LOOKUP_URL => Http::response('Server Error', 500)]);
 
-        $this->actingAs($user)->get('/payment/khalti/success?pidx=' . $payment->transaction_id)
+        $this->actingAs($user)->get('/payment/khalti/success?pidx='.$payment->transaction_id)
             ->assertRedirect(route('orders.show', ['order' => $order->id, 'failed' => 1]));
 
         Http::assertSentCount(1);
@@ -282,7 +282,7 @@ class SecurityTest extends TestCase
             'order_id' => $order->id,
             'provider' => $provider,
             // eSewa uses "<order id>-<timestamp>"; Khalti uses an opaque pidx.
-            'transaction_id' => $provider === 'khalti' ? 'testPidx' . $order->id : $order->id . '-1700000000',
+            'transaction_id' => $provider === 'khalti' ? 'testPidx'.$order->id : $order->id.'-1700000000',
             'amount' => $total,
             'status' => 'pending',
         ]);

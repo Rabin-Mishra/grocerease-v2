@@ -36,7 +36,7 @@ class LoginController extends Controller
         }
 
         return back()->withErrors(['identifier' => 'Invalid credentials, please try again.'])
-                     ->withInput(['identifier' => $request->identifier]);
+            ->withInput(['identifier' => $request->identifier]);
     }
 
     public function logout(Request $request)
@@ -44,7 +44,7 @@ class LoginController extends Controller
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        
+
         return redirect('/');
     }
 }

@@ -12,6 +12,7 @@ use Tests\TestCase;
 class Stage7PaymentTest extends TestCase
 {
     use RefreshDatabase;
+
     protected $seed = true;
 
     protected function setUp(): void
@@ -35,13 +36,13 @@ class Stage7PaymentTest extends TestCase
         $product = Product::factory()->create([
             'status' => 'active',
             'stock_quantity' => 5,
-            'price' => 500
+            'price' => 500,
         ]);
 
         // 2. Add to cart
         $this->post('/cart/add', [
             'product_id' => $product->id,
-            'quantity' => 1
+            'quantity' => 1,
         ]);
 
         // 3. Place order with eSewa
@@ -50,7 +51,7 @@ class Stage7PaymentTest extends TestCase
             'address_id' => 'new',
             'address_line1' => 'Test Street',
             'city' => 'Kathmandu',
-            'district' => 'Kathmandu'
+            'district' => 'Kathmandu',
         ]);
 
         $order = Order::latest()->first();
@@ -69,7 +70,7 @@ class Stage7PaymentTest extends TestCase
         $initiateResponse->assertSee('transaction_uuid');
         $initiateResponse->assertSee('signature');
         $initiateResponse->assertSee('success_url');
-        
+
         // 7. Verify a Payment record was created
         $payment = Payment::where('order_id', $order->id)->first();
         $this->assertNotNull($payment, 'Payment record was not created.');

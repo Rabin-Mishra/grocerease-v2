@@ -3,9 +3,9 @@
 namespace App\Services;
 
 use App\Exceptions\CheckoutException;
+use App\Models\Cart;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\Cart;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -54,12 +54,12 @@ class OrderService
                     throw new CheckoutException("'{$product->title}' is no longer available.");
                 }
 
-                if (!$product || $product->stock_quantity < $item->quantity) {
+                if (! $product || $product->stock_quantity < $item->quantity) {
                     $title = $product->title ?? 'Unknown Product';
                     $stock = $product->stock_quantity ?? 0;
                     throw new CheckoutException("'{$title}' has only {$stock} left.");
                 }
-                
+
                 $subtotal += $product->price * $item->quantity;
             }
 

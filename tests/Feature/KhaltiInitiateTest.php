@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -47,7 +48,7 @@ class KhaltiInitiateTest extends TestCase
         $order = $this->khaltiOrder('650.00');
 
         foreach (['https://evil.example/?pidx=x', 'http://pay.khalti.com/?pidx=x', 'https://notkhalti.com/', null] as $url) {
-            Http::swap(new \Illuminate\Http\Client\Factory);
+            Http::swap(new Factory);
             Http::fake([self::INITIATE_URL => Http::response(['pidx' => 'x', 'payment_url' => $url])]);
 
             $this->actingAs($order->user)->get(route('payment.khalti.initiate', $order))

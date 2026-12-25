@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Brand;
 use App\Models\Cart;
+use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
@@ -76,8 +78,8 @@ class DemoModeTest extends TestCase
     {
         User::query()->delete();
         Product::query()->delete();
-        \App\Models\Category::query()->delete();
-        \App\Models\Brand::query()->delete();
+        Category::query()->delete();
+        Brand::query()->delete();
 
         $this->seed(DatabaseSeeder::class);
 
@@ -95,8 +97,8 @@ class DemoModeTest extends TestCase
     {
         config(['demo.customer.password' => '']);
         Product::query()->delete();
-        \App\Models\Category::query()->delete();
-        \App\Models\Brand::query()->delete();
+        Category::query()->delete();
+        Brand::query()->delete();
 
         $this->expectExceptionMessage('DEMO_CUSTOMER_PASSWORD');
         $this->seed(DatabaseSeeder::class);

@@ -34,7 +34,7 @@ class MigrateImages extends Command
         $legacyDir = base_path('../GrocerEase-Website/admin_area/product_images/');
 
         $legacyDirExists = is_dir($legacyDir);
-        if (!$legacyDirExists) {
+        if (! $legacyDirExists) {
             $this->warn("Legacy images directory not found at: {$legacyDir}. Only already-uploaded target files will be linked.");
         }
 
@@ -48,15 +48,15 @@ class MigrateImages extends Command
 
             // Check if we should migrate:
             // Either it has no slash, or it starts with "legacy_images/"
-            if (!Str::contains($path, '/') || Str::startsWith($path, 'legacy_images/')) {
+            if (! Str::contains($path, '/') || Str::startsWith($path, 'legacy_images/')) {
                 $filename = basename($path);
-                $sourceFile = $legacyDir . $filename;
+                $sourceFile = $legacyDir.$filename;
                 $targetPath = "products/migrated/{$filename}";
 
                 // 1. If target file already exists in our storage, we just update the DB
                 if ($disk->exists($targetPath)) {
                     $img->update([
-                        'image_path' => $targetPath
+                        'image_path' => $targetPath,
                     ]);
                     $this->line("Found in target storage: {$filename} -> updated database path.");
                     $migratedCount++;
@@ -68,7 +68,7 @@ class MigrateImages extends Command
 
                     // Update database path
                     $img->update([
-                        'image_path' => $targetPath
+                        'image_path' => $targetPath,
                     ]);
 
                     $this->line("Migrated from legacy source: {$filename} -> {$targetPath}");
@@ -83,7 +83,7 @@ class MigrateImages extends Command
             }
         }
 
-        $this->info("Migration completed!");
+        $this->info('Migration completed!');
         $this->info("Successfully Migrated: {$migratedCount} images");
         $this->info("Skipped/Not Found: {$skippedCount} images");
 

@@ -246,3 +246,9 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - The Dockerfile `LABEL maintainer` was corrected in the previous commit.
 
 - `php artisan test`: 93 passed (586 assertions)
+
+### style: apply Pint
+
+- Formatting only (Laravel preset), so CI can run Pint in test mode.
+
+- `php artisan test`: 93 passed (586 assertions)

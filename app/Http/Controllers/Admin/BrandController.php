@@ -12,6 +12,7 @@ class BrandController extends Controller
     public function index()
     {
         $brands = Brand::withCount('products')->latest()->paginate(20);
+
         return view('admin.brands.index', compact('brands'));
     }
 
@@ -37,7 +38,7 @@ class BrandController extends Controller
     public function update(Request $request, Brand $brand)
     {
         $request->validate([
-            'title' => 'required|string|max:255|unique:brands,title,' . $brand->id,
+            'title' => 'required|string|max:255|unique:brands,title,'.$brand->id,
         ]);
 
         $brand->update([
@@ -55,6 +56,7 @@ class BrandController extends Controller
         }
 
         $brand->delete();
+
         return redirect()->route('admin.brands.index')->with('success', 'Brand deleted successfully.');
     }
 }

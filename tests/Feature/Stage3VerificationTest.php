@@ -2,10 +2,9 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Foundation\Testing\WithFaker;
-use Tests\TestCase;
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class Stage3VerificationTest extends TestCase
 {
@@ -46,13 +45,13 @@ class Stage3VerificationTest extends TestCase
 
         $response->assertRedirect('/');
         $response->assertSessionHas('success');
-        
+
         $this->assertDatabaseHas('users', [
             'username' => 'rabin_mishra',
         ]);
-        
+
         $this->assertAuthenticated();
-        
+
         // Log out for next tests
         $this->post('/logout');
     }
@@ -60,12 +59,12 @@ class Stage3VerificationTest extends TestCase
     public function test_post_register_duplicate_username()
     {
         // Depends on test_post_register_valid running first or the user existing
-        if(!User::where('username', 'rabin_mishra')->exists()) {
-             User::factory()->create([
+        if (! User::where('username', 'rabin_mishra')->exists()) {
+            User::factory()->create([
                 'name' => 'Rabin',
                 'username' => 'rabin_mishra',
                 'email' => 'other@test.com',
-             ]);
+            ]);
         }
 
         $response = $this->post('/register', [
@@ -111,7 +110,7 @@ class Stage3VerificationTest extends TestCase
 
         $response->assertRedirect('/');
         $this->assertAuthenticated();
-        
+
         // Ensure not admin
         $user = auth()->user();
         $this->assertFalse($user->isAdmin());
@@ -159,9 +158,9 @@ class Stage3VerificationTest extends TestCase
             'identifier' => $admin->email,
             'password' => self::PASSWORD,
         ]);
-        
+
         $this->assertAuthenticated();
-        
+
         // As admin, dashboard shouldn't 403. It might 404 because route doesn't exist or is a closure, but not 403
         // Actually, what route is it? Stage 1 probably created a stub for admin dashboard. Let's check if it exists.
         // It's probably handled by AdminController. If the route returns string "Dashboard", it'll be 200.

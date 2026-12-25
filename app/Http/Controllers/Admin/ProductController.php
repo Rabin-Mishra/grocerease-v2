@@ -5,13 +5,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\ProductImage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Intervention\Image\ImageManager;
 use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\ImageManager;
 
 class ProductController extends Controller
 {
@@ -20,11 +21,11 @@ class ProductController extends Controller
         $query = Product::with(['category', 'brand', 'primaryImage'])->latest();
 
         if ($request->has('search') && $request->search != '') {
-            $query->whereLike('title', '%' . $request->search . '%');
+            $query->whereLike('title', '%'.$request->search.'%');
         }
 
         $products = $query->paginate(20);
-        
+
         return view('admin.products.index', compact('products'));
     }
 
@@ -32,6 +33,7 @@ class ProductController extends Controller
     {
         $categories = Category::orderBy('title')->get();
         $brands = Brand::orderBy('title')->get();
+
         return view('admin.products.create', compact('categories', 'brands'));
     }
 
@@ -50,7 +52,7 @@ class ProductController extends Controller
             'images.*' => 'required|image|mimes:jpeg,png,jpg,webp|max:2048',
         ]);
 
-        $slug = Str::slug($request->title) . '-' . time();
+        $slug = Str::slug($request->title).'-'.time();
 
         $product = Product::create([
             'title' => $request->title,
@@ -64,17 +66,17 @@ class ProductController extends Controller
             'brand_id' => $request->brand_id,
         ]);
 
-        $manager = new ImageManager(new Driver());
+        $manager = new ImageManager(new Driver);
 
         if ($request->hasFile('images')) {
             foreach ($request->file('images') as $index => $file) {
-                $filename = Str::random(10) . '_' . time() . '.' . $file->getClientOriginalExtension();
+                $filename = Str::random(10).'_'.time().'.'.$file->getClientOriginalExtension();
                 $path = "products/{$slug}/{$filename}";
 
                 // Resize image max 800x800 preserve ratio
                 $image = $manager->read($file);
                 $image->scaleDown(width: 800, height: 800);
-                
+
                 // Store using Storage facade
                 Storage::disk(config('filesystems.default'))->put($path, (string) $image->encode());
 
@@ -94,7 +96,7 @@ class ProductController extends Controller
         $categories = Category::orderBy('title')->get();
         $brands = Brand::orderBy('title')->get();
         $product->load('images');
-        
+
         return view('admin.products.edit', compact('product', 'categories', 'brands'));
     }
 
@@ -136,10 +138,10 @@ class ProductController extends Controller
                     $img->delete();
                 }
             }
-            
+
             // Re-assign primary if primary was deleted
             $hasPrimary = ProductImage::where('product_id', $product->id)->where('is_primary', true)->exists();
-            if (!$hasPrimary) {
+            if (! $hasPrimary) {
                 $firstRemaining = ProductImage::where('product_id', $product->id)->first();
                 if ($firstRemaining) {
                     $firstRemaining->update(['is_primary' => true]);
@@ -149,29 +151,31 @@ class ProductController extends Controller
 
         // Upload new images
         if ($request->hasFile('new_images')) {
-            $manager = new ImageManager(new Driver());
-            
+            $manager = new ImageManager(new Driver);
+
             $existingCount = ProductImage::where('product_id', $product->id)->count();
-            
+
             foreach ($request->file('new_images') as $file) {
-                if ($existingCount >= 4) break; // Limit to 4 images
-                
-                $filename = Str::random(10) . '_' . time() . '.' . $file->getClientOriginalExtension();
+                if ($existingCount >= 4) {
+                    break;
+                } // Limit to 4 images
+
+                $filename = Str::random(10).'_'.time().'.'.$file->getClientOriginalExtension();
                 $path = "products/{$product->slug}/{$filename}";
 
                 $image = $manager->read($file);
                 $image->scaleDown(width: 800, height: 800);
-                
+
                 Storage::disk(config('filesystems.default'))->put($path, (string) $image->encode());
 
-                $isPrimary = !ProductImage::where('product_id', $product->id)->where('is_primary', true)->exists();
+                $isPrimary = ! ProductImage::where('product_id', $product->id)->where('is_primary', true)->exists();
 
                 ProductImage::create([
                     'product_id' => $product->id,
                     'image_path' => $path,
                     'is_primary' => $isPrimary,
                 ]);
-                
+
                 $existingCount++;
             }
         }
@@ -182,10 +186,11 @@ class ProductController extends Controller
     public function destroy(Product $product)
     {
         // Check for order items
-        $hasOrders = \App\Models\OrderItem::where('product_id', $product->id)->exists();
+        $hasOrders = OrderItem::where('product_id', $product->id)->exists();
 
         if ($hasOrders) {
             $product->update(['status' => 'inactive']);
+
             return redirect()->route('admin.products.index')->with('warning', 'Product cannot be deleted as it exists in orders. It has been marked as inactive.');
         }
 
@@ -196,7 +201,7 @@ class ProductController extends Controller
                 Storage::disk(config('filesystems.default'))->delete($img->image_path);
             }
         }
-        
+
         // Delete product directory
         if (Storage::disk(config('filesystems.default'))->exists("products/{$product->slug}")) {
             Storage::disk(config('filesystems.default'))->deleteDirectory("products/{$product->slug}");

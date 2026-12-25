@@ -1,7 +1,6 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-
+use App\Http\Controllers\Admin\BrandController;
 /*
 |--------------------------------------------------------------------------
 | GrocerEase Web Routes
@@ -18,14 +17,17 @@ use Illuminate\Support\Facades\Route;
 // ──────────────────────────────────────────────
 // 1. PUBLIC ROUTES
 // ──────────────────────────────────────────────
-use App\Http\Controllers\HomeController;
+use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
-use App\Http\Controllers\ProductController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\ProductController;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -92,23 +94,23 @@ Route::middleware('auth')->group(function () {
 Route::redirect('/admin', '/admin/dashboard');
 
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/dashboard', [\App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // Product management (resource routes)
-    Route::resource('products', \App\Http\Controllers\Admin\ProductController::class)
+    Route::resource('products', App\Http\Controllers\Admin\ProductController::class)
         ->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);
 
     // Category management (the create form is on the index page)
-    Route::resource('categories', \App\Http\Controllers\Admin\CategoryController::class)
+    Route::resource('categories', CategoryController::class)
         ->only(['index', 'store', 'edit', 'update', 'destroy']);
 
     // Brand management (the create form is on the index page)
-    Route::resource('brands', \App\Http\Controllers\Admin\BrandController::class)
+    Route::resource('brands', BrandController::class)
         ->only(['index', 'store', 'edit', 'update', 'destroy']);
 
     // Admin order management
     // Admin order management
-    Route::get('/orders', [\App\Http\Controllers\Admin\OrderController::class, 'index'])->name('orders.index');
-    Route::get('/orders/{order}', [\App\Http\Controllers\Admin\OrderController::class, 'show'])->name('orders.show');
-    Route::patch('/orders/{order}/status', [\App\Http\Controllers\Admin\OrderController::class, 'updateStatus'])->name('orders.updateStatus');
+    Route::get('/orders', [App\Http\Controllers\Admin\OrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders/{order}', [App\Http\Controllers\Admin\OrderController::class, 'show'])->name('orders.show');
+    Route::patch('/orders/{order}/status', [App\Http\Controllers\Admin\OrderController::class, 'updateStatus'])->name('orders.updateStatus');
 });

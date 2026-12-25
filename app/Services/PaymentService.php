@@ -111,7 +111,7 @@ class PaymentService
      */
     public function initiateEsewa(Order $order, ?string $transactionUuid = null): array
     {
-        $transactionUuid ??= $order->id . '-' . time() . '-' . random_int(1000, 9999);
+        $transactionUuid ??= $order->id.'-'.time().'-'.random_int(1000, 9999);
         $totalAmount = $order->total;
         $productCode = config('services.esewa.product_code');
         $secretKey = $this->esewaSecretKey();
@@ -122,7 +122,7 @@ class PaymentService
 
         $signedFieldNames = 'total_amount,transaction_uuid,product_code';
         $signatureString = "total_amount={$totalAmount},transaction_uuid={$transactionUuid},product_code={$productCode}";
-        
+
         $signature = base64_encode(hash_hmac('sha256', $signatureString, $secretKey, true));
 
         return [
@@ -159,24 +159,24 @@ class PaymentService
         $decodedJson = base64_decode($encodedData, true);
         $data = $decodedJson === false ? null : json_decode($decodedJson, true);
 
-        if (!is_array($data)
-            || !isset($data['signature'], $data['transaction_uuid'], $data['signed_field_names'])
-            || !is_string($data['signature'])
-            || !is_string($data['signed_field_names'])) {
+        if (! is_array($data)
+            || ! isset($data['signature'], $data['transaction_uuid'], $data['signed_field_names'])
+            || ! is_string($data['signature'])
+            || ! is_string($data['signed_field_names'])) {
             return false;
         }
 
         // Every field the signature claims to cover must be present in the payload.
         $signedFieldNames = explode(',', $data['signed_field_names']);
         foreach ($signedFieldNames as $field) {
-            if (!array_key_exists($field, $data) || !is_scalar($data[$field])) {
+            if (! array_key_exists($field, $data) || ! is_scalar($data[$field])) {
                 return false;
             }
         }
 
         // The fields the application relies on must be among the signed ones.
         foreach (self::ESEWA_REQUIRED_SIGNED_FIELDS as $required) {
-            if (!in_array($required, $signedFieldNames, true)) {
+            if (! in_array($required, $signedFieldNames, true)) {
                 return false;
             }
         }
@@ -191,7 +191,7 @@ class PaymentService
         $expectedSignature = base64_encode(hash_hmac('sha256', $signatureString, $secretKey, true));
 
         // Constant-time comparison to avoid timing side channels.
-        if (!hash_equals($expectedSignature, $data['signature'])) {
+        if (! hash_equals($expectedSignature, $data['signature'])) {
             return false;
         }
 
@@ -212,10 +212,11 @@ class PaymentService
             ]);
         } catch (Throwable $e) {
             Log::warning('eSewa status check failed', ['error' => $e->getMessage()]);
+
             return false;
         }
 
-        if (!$response->successful()) {
+        if (! $response->successful()) {
             return false;
         }
 
@@ -261,7 +262,7 @@ class PaymentService
             'customer_info' => [
                 'name' => auth()->user()->name,
                 'email' => auth()->user()->email,
-            ]
+            ],
         ]);
 
         if ($response->successful()) {
@@ -278,7 +279,7 @@ class PaymentService
             ];
         }
 
-        throw new \Exception('Khalti initiate failed: ' . $response->body());
+        throw new \Exception('Khalti initiate failed: '.$response->body());
     }
 
     /**
@@ -305,10 +306,11 @@ class PaymentService
             ]);
         } catch (Throwable $e) {
             Log::warning('Khalti lookup failed', ['error' => $e->getMessage()]);
+
             return null;
         }
 
-        if (!$response->successful()) {
+        if (! $response->successful()) {
             return null;
         }
 
@@ -332,7 +334,7 @@ class PaymentService
             $amount = str_replace(',', '', trim($amount));
         }
 
-        if (!is_numeric($amount)) {
+        if (! is_numeric($amount)) {
             return null;
         }
 
@@ -354,12 +356,14 @@ class PaymentService
     private function esewaSecretKey(): ?string
     {
         $key = config('services.esewa.secret_key');
+
         return is_string($key) && $key !== '' ? $key : null;
     }
 
     private function khaltiSecretKey(): ?string
     {
         $key = config('services.khalti.secret_key');
+
         return is_string($key) && $key !== '' ? $key : null;
     }
 }

@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Services\CartService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 
 class RegisterController extends Controller
 {
@@ -22,13 +21,13 @@ class RegisterController extends Controller
             'name' => 'required|string|min:2|max:150',
             'username' => [
                 'required', 'string', 'min:3', 'max:100', 'unique:users',
-                'regex:/^[a-zA-Z0-9_]+$/'
+                'regex:/^[a-zA-Z0-9_]+$/',
             ],
             'email' => 'required|email|max:255|unique:users',
             'phone' => ['nullable', 'string', 'regex:/^(\+977)?[9][6-9]\d{8}$/'],
             'password' => [
                 'required', 'string', 'min:8', 'confirmed',
-                'regex:/^(?=.*[A-Z])(?=.*\d).+$/'
+                'regex:/^(?=.*[A-Z])(?=.*\d).+$/',
             ],
         ], [
             'username.regex' => 'Username can only contain letters, numbers, and underscores',

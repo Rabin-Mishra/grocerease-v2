@@ -124,16 +124,20 @@ class CartService
         foreach ($this->findCart($request)?->items ?? [] as $item) {
             $subtotal += $item->product->price * $item->quantity;
         }
-        
+
         return (float) $subtotal;
     }
 
     public function mergeGuestCartOnLogin(User $user, ?string $guestCartId): void
     {
-        if (!$guestCartId) return;
+        if (! $guestCartId) {
+            return;
+        }
 
         $guestCart = Cart::where('session_id', $guestCartId)->whereNull('user_id')->first();
-        if (!$guestCart) return;
+        if (! $guestCart) {
+            return;
+        }
 
         $userCart = Cart::firstOrCreate(['user_id' => $user->id]);
 

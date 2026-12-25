@@ -52,6 +52,7 @@ class ProductImage extends Model
         if ($this->image_path) {
             return Storage::disk(config('filesystems.default'))->url($this->image_path);
         }
+
         return asset('images/placeholder.jpg');
     }
 }
