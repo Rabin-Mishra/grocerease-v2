@@ -228,3 +228,14 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - Checkout offers a gateway only if its key is configured, in demo mode or not. Without `KHALTI_SECRET_KEY` the demo has eSewa and cash on delivery.
 
 - `php artisan test`: 93 passed (586 assertions)
+
+### feat(demo): run on $PORT with little memory and reset the demo data on start
+
+- nginx listens on `$PORT` (default 8000), rendered from `docker/nginx.conf.template` at start. Both Compose files map to 8000; the public ports are unchanged.
+- PHP-FPM `ondemand`, at most 4 workers in demo mode (5 otherwise, the previous default), `memory_limit` 128M, OPcache tuned.
+- Demo start: fixed SQLite path, database deleted, migrated and seeded; file sessions/cache, sync queue, no workers, mail to log. These are set by the entrypoint and cannot be overridden, so demo mode can never delete another database.
+- The container stops with a clear message if `APP_KEY` is missing. On Koyeb, `APP_URL` falls back to the Koyeb domain and the proxy is trusted automatically.
+- `docker build`: **succeeds**. With 0.1 CPU and 512 MB (Koyeb's free size) the first response takes about 33 s, down from 47 s after caching in one process, adding the storage link at build time and starting the scheduler a minute later.
+- `docker-compose.dev.yml`: added the missing `REDIS_HOST`.
+
+- `php artisan test`: 93 passed (586 assertions)

@@ -1,5 +1,6 @@
+# Rendered to /etc/nginx/nginx.conf by entrypoint.sh, which fills in __PORT__ and __WORKERS__.
 user www-data;
-worker_processes auto;
+worker_processes __WORKERS__;
 pid /run/nginx.pid;
 include /etc/nginx/modules-enabled/*.conf;
 
@@ -39,8 +40,8 @@ http {
     gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript image/svg+xml;
 
     server {
-        listen 80 default_server;
-        listen [::]:80 default_server;
+        listen __PORT__ default_server;
+        listen [::]:__PORT__ default_server;
 
         server_name _;
         root /var/www/html/public;

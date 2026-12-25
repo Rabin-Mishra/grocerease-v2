@@ -37,7 +37,7 @@ RUN composer install \
 # ==========================================
 FROM php:8.3-fpm-alpine AS runtime
 
-LABEL maintainer="Senior DevOps Engineer <devops@grocerease.com>"
+LABEL maintainer="Rabin Mishra <contact@rabinmishra.com.np>"
 LABEL description="GrocerEase v2 Production Application Container"
 
 # Runtime packages only; the -dev packages are removed again below.
@@ -83,7 +83,8 @@ RUN apk add --no-cache --virtual .build-deps \
 # Configure Production PHP settings
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 COPY docker/php.ini "$PHP_INI_DIR/conf.d/zz-grocerease.ini"
-COPY docker/nginx.conf /etc/nginx/nginx.conf
+COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zz-grocerease.conf
+COPY docker/nginx.conf.template /etc/nginx/nginx.conf.template
 COPY docker/nginx-security-headers.conf /etc/nginx/security-headers.conf
 COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
@@ -102,14 +103,15 @@ COPY --chown=www-data:www-data --from=frontend-builder /app/public/build ./publi
 # Set permissions for Nginx and PHP-FPM user
 RUN chown www-data:www-data /var/www/html \
     && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache \
+    && ln -s /var/www/html/storage/app/public /var/www/html/public/storage \
     && chmod +x /var/www/html/docker/entrypoint.sh
 
-# Expose HTTP port
-EXPOSE 80
+# nginx listens on $PORT (default 8000)
+EXPOSE 8000
 
 # Configure health check endpoint
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD curl -fsS -o /dev/null http://localhost/up || exit 1
+    CMD curl -fsS -o /dev/null http://localhost:${PORT:-8000}/up || exit 1
 
 ENTRYPOINT ["/var/www/html/docker/entrypoint.sh"]
 

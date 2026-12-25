@@ -9,8 +9,9 @@ services:
     container_name: grocerease_app
     restart: unless-stopped
     ports:
-      - "${PORT:-80}:80"
+      - "${PORT:-80}:8000"
     environment:
+      PORT: "8000"
       APP_NAME: "${APP_NAME:-GrocerEase}"
       APP_ENV: "${APP_ENV:-production}"
       APP_KEY: "${APP_KEY}"
