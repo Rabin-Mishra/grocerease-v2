@@ -209,3 +209,12 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - `docker-compose.yml` now passes the payment variables to the container. Before, eSewa and Khalti had no keys there.
 
 - `php artisan test`: 78 passed (504 assertions)
+
+### feat(security): harden nginx
+
+- Only `/index.php` can execute PHP, so an uploaded `.php` file cannot run. Dotfiles, Composer/npm files, databases and logs return 404.
+- `X-XSS-Protection` replaced by CSP, Permissions-Policy, COOP, HSTS and a stricter Referrer-Policy. `expose_php = Off`; `server_tokens off` was already set.
+- nginx logs go to the container log.
+- `docker build`: **succeeds**. Checked with planted files in the container: `/.env`, `/.git/config`, `/composer.json`, `/a.sqlite`, `/storage/x.php` and `/storage/logs/laravel.log` return 404; pages, images and `/.well-known/` work.
+
+- `php artisan test`: 78 passed (504 assertions)
