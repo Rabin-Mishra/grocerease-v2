@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Services\OrderService;
 use Illuminate\Http\Request;
 
 class OrderController extends Controller
@@ -35,26 +36,16 @@ class OrderController extends Controller
         return view('admin.orders.show', compact('order'));
     }
 
-    public function updateStatus(Request $request, Order $order)
+    public function updateStatus(Request $request, Order $order, OrderService $orderService)
     {
         $request->validate([
             'status' => 'required|in:placed,confirmed,processing,dispatched,delivered,cancelled',
         ]);
 
-        $validTransitions = [
-            'placed' => ['confirmed', 'cancelled'],
-            'confirmed' => ['processing', 'cancelled'],
-            'processing' => ['dispatched', 'cancelled'],
-            'dispatched' => ['delivered', 'cancelled'],
-            'delivered' => [],
-            'cancelled' => [],
-        ];
-
         $currentStatus = $order->order_status;
         $newStatus = $request->status;
 
-        if ($newStatus === 'cancelled' || in_array($newStatus, $validTransitions[$currentStatus] ?? [])) {
-            $order->update(['order_status' => $newStatus]);
+        if ($orderService->updateStatus($order, $newStatus)) {
             return response()->json(['success' => true, 'message' => "Order status updated to {$newStatus}."]);
         }
 

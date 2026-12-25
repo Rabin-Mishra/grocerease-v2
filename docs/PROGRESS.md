@@ -79,3 +79,11 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - Also: refreshing a successful eSewa callback now shows the paid order instead of "verification failed".
 
 - `php artisan test`: passed 47, assertions 218
+
+### fix(A-5): enforce status transitions for cancellation and restock items
+
+- The transition map moved to `Order::STATUS_TRANSITIONS` and now applies to cancellation as well: delivered and cancelled are final.
+- A valid cancellation returns the items to stock, once, under a row lock.
+- Not changed: cancelling a *paid* order leaves `payment_status = paid`. The refund stays a manual step.
+
+- `php artisan test`: passed 50, assertions 244

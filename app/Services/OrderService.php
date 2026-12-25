@@ -106,6 +106,27 @@ class OrderService
     }
 
     /**
+     * Move an order to a new status if the transition is allowed, returning its
+     * items to stock on cancellation. The row lock prevents a double restock.
+     */
+    public function updateStatus(Order $order, string $status): bool
+    {
+        return DB::transaction(function () use ($order, $status) {
+            $locked = Order::lockForUpdate()->findOrFail($order->id);
+
+            if (! $locked->canTransitionTo($status)) {
+                return false;
+            }
+
+            $status === 'cancelled'
+                ? $this->cancelAndRestock($locked)
+                : $locked->update(['order_status' => $status]);
+
+            return true;
+        });
+    }
+
+    /**
      * Must run inside a transaction that holds a lock on the order row.
      */
     private function cancelAndRestock(Order $order): void

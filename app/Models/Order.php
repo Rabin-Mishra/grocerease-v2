@@ -63,6 +63,21 @@ class Order extends Model
 
     // ── State ─────────────────────────────────────
 
+    /** Allowed order_status changes; delivered and cancelled are final. */
+    public const STATUS_TRANSITIONS = [
+        'placed' => ['confirmed', 'cancelled'],
+        'confirmed' => ['processing', 'cancelled'],
+        'processing' => ['dispatched', 'cancelled'],
+        'dispatched' => ['delivered', 'cancelled'],
+        'delivered' => [],
+        'cancelled' => [],
+    ];
+
+    public function canTransitionTo(string $status): bool
+    {
+        return in_array($status, self::STATUS_TRANSITIONS[$this->order_status] ?? [], true);
+    }
+
     /**
      * True while the customer may still pay this order through its gateway.
      */
