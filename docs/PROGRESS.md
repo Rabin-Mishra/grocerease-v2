@@ -62,3 +62,13 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - Known limit: if a customer pays but never returns to the site, no callback arrives and the order is cancelled. A gateway lookup before cancelling would close that gap; not added here.
 
 - `php artisan test`: passed 46, assertions 215
+
+### fix(F-3): make the Docker image build
+
+- Removed the invalid `--no-linux-headers` flag, `oniguruma-dev`, and the extensions already compiled into `php:8.3-fpm-alpine`.
+- `.dockerignore` now also excludes local SQLite files, `public/storage`, `public/build`, `docs`, `.github` and `.claude`.
+- `docker build`: **succeeds**. Checked inside the image: pdo_sqlite, pdo_pgsql, gd, intl, zip, bcmath, exif, OPcache present; no `database.sqlite`, `.env` or `public/storage`.
+- Committed after A-1 to A-4 because those were ready while the image was still building.
+- `docs/ANALYSIS.md` is committed as well so the working tree is clean. It lists security findings, so decide whether you want it public before you push.
+
+- `php artisan test`: passed 46, assertions 215

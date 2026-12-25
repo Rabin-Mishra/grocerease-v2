@@ -41,7 +41,7 @@ LABEL maintainer="Senior DevOps Engineer <devops@grocerease.com>"
 LABEL description="GrocerEase v2 Production Application Container"
 
 # Install system dependencies & PHP extension build tools
-RUN apk add --no-linux-headers --no-cache \
+RUN apk add --no-cache \
     nginx \
     supervisor \
     bash \
@@ -53,7 +53,6 @@ RUN apk add --no-linux-headers --no-cache \
     libzip-dev \
     libxml2-dev \
     icu-dev \
-    oniguruma-dev \
     postgresql-dev \
     sqlite-dev \
     shadow \
@@ -63,18 +62,13 @@ RUN apk add --no-linux-headers --no-cache \
 # Configure and install PHP extensions required by Laravel & Intervention Image
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j$(nproc) \
-        pdo \
         pdo_pgsql \
-        pdo_sqlite \
         gd \
-        mbstring \
         zip \
-        xml \
         intl \
         opcache \
         bcmath \
-        exif \
-        fileinfo
+        exif
 
 # Configure Production PHP settings
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
