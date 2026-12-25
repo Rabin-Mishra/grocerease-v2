@@ -11,9 +11,10 @@ class HomeController extends Controller
 {
     public function index()
     {
-        $categories = Category::withCount('products')->get();
-        $brands = Brand::withCount('products')->get();
-        $featuredProducts = Product::with('primaryImage')->latest()->limit(8)->get();
+        $activeProducts = ['products' => fn ($query) => $query->where('status', 'active')];
+        $categories = Category::withCount($activeProducts)->get();
+        $brands = Brand::withCount($activeProducts)->get();
+        $featuredProducts = Product::where('status', 'active')->with('primaryImage')->latest()->limit(8)->get();
         
         return view('home', compact('categories', 'brands', 'featuredProducts'));
     }

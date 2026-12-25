@@ -87,3 +87,9 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - Not changed: cancelling a *paid* order leaves `payment_status = paid`. The refund stays a manual step.
 
 - `php artisan test`: passed 50, assertions 244
+
+### fix(A-6): show only active products on the homepage
+
+- The featured list and the category/brand product counts ignore inactive products.
+
+- `php artisan test`: passed 51, assertions 248

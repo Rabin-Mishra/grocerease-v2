@@ -1,0 +1,26 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Category;
+use App\Models\Product;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class StorefrontTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected $seed = true;
+
+    public function test_homepage_shows_and_counts_only_active_products(): void
+    {
+        $category = Category::factory()->create();
+        Product::factory()->create(['title' => 'Visible Mango', 'category_id' => $category->id, 'status' => 'active', 'created_at' => now()->addMinute()]);
+        Product::factory()->create(['title' => 'Hidden Durian', 'category_id' => $category->id, 'status' => 'inactive', 'created_at' => now()->addMinute()]);
+
+        $response = $this->get('/')->assertOk()->assertSee('Visible Mango')->assertDontSee('Hidden Durian');
+
+        $this->assertSame(1, $response->viewData('categories')->find($category->id)->products_count);
+    }
+}
