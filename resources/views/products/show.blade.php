@@ -25,7 +25,7 @@
             @if($product->images && $product->images->count() > 1)
             <div class="d-flex gap-2 overflow-auto py-2">
                 @foreach($product->images as $image)
-                <div class="border rounded p-1 cursor-pointer" onclick="document.getElementById('mainImage').src='{{ $image->image_url }}'" style="cursor: pointer; width: 80px; height: 80px;">
+                <div class="border rounded p-1 cursor-pointer" data-main-image="{{ $image->image_url }}" style="cursor: pointer; width: 80px; height: 80px;">
                     <img src="{{ $image->image_url }}" class="img-fluid w-100 h-100" style="object-fit: contain;" alt="Thumbnail">
                 </div>
                 @endforeach

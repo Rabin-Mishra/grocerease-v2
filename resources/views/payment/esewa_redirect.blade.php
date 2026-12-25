@@ -29,16 +29,6 @@
         </form>
     </div>
 
-    <script>
-        document.addEventListener("DOMContentLoaded", function() {
-            setTimeout(function() {
-                document.getElementById('esewa-form').submit();
-            }, 1000);
-            
-            setTimeout(function() {
-                document.getElementById('manual-btn').style.display = 'inline-block';
-            }, 3000);
-        });
-    </script>
+    <script src="{{ \App\Support\Asset::url('js/esewa-redirect.js') }}"></script>
 </body>
 </html>

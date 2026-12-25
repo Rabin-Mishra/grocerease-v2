@@ -31,8 +31,9 @@ class RateLimitTest extends TestCase
 
     public function test_one_address_cannot_try_many_accounts(): void
     {
+        // No password: the attempt counts, without waiting for the constant-time login check.
         foreach (range(1, 20) as $i) {
-            $this->post('/login', ['identifier' => "user{$i}", 'password' => 'wrong'])->assertRedirect();
+            $this->post('/login', ['identifier' => "user{$i}"])->assertSessionHasErrors('password');
         }
 
         $this->post('/login', ['identifier' => 'user21', 'password' => 'wrong'])->assertTooManyRequests();

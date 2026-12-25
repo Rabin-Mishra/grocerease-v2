@@ -78,7 +78,7 @@
                             <td class="pe-4 text-end">
                                 <a href="{{ route('admin.products.edit', $product->id) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="fa-solid fa-pen"></i></a>
                                 
-                                <form action="{{ route('admin.products.destroy', $product->id) }}" method="POST" class="d-inline-block" onsubmit="return confirm('Delete this product?');">
+                                <form action="{{ route('admin.products.destroy', $product->id) }}" method="POST" class="d-inline-block" data-confirm="Delete this product?">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="fa-solid fa-trash"></i></button>

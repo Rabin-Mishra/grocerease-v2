@@ -187,3 +187,15 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - Verified with one build of the finished Phase 1 Dockerfile (F-1, F-8 and F-10 together), not one build per commit.
 
 - `php artisan test`: 78 passed (504 assertions)
+
+### fix(A-21): add SRI hashes and a Content-Security-Policy
+
+- SRI + `crossorigin` for Bootstrap 5.3.0 and Font Awesome 6.4.0. The hashes were computed from the CDN files and match the values published in Bootstrap's v5.3.0 repository and the cdnjs API. Google Fonts CSS varies per browser, so it cannot have a hash.
+- All inline scripts and `on*` handlers moved to `public/js/`, so `script-src` needs neither `'unsafe-inline'` nor nonces. A test fails if an inline script is added again.
+- CSP (`docker/nginx-security-headers.conf`), what is allowed and why:
+  - scripts: own files and exactly Bootstrap 5.3.0 on jsDelivr;
+  - styles: own, Bootstrap, Font Awesome 6.4.0, Google Fonts, plus `'unsafe-inline'`, because the views use many `style=""` attributes;
+  - fonts: Google Fonts, Font Awesome; images: own, `data:` (Bootstrap icons, upload previews), any `https:` (R2/S3 images);
+  - form targets: own, `*.esewa.com.np`, `*.khalti.com` (browsers also check redirects after a form post); framing only by the site itself; no plugins.
+
+- `php artisan test`: 78 passed (504 assertions)

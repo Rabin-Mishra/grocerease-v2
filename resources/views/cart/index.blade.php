@@ -54,7 +54,7 @@
                                             Rs. {{ number_format($item->product->price * $item->quantity, 2) }}
                                         </td>
                                         <td class="pe-4 text-end">
-                                            <form action="{{ route('cart.remove', $item->id) }}" method="POST" onsubmit="return confirm('Remove this item from your cart?');">
+                                            <form action="{{ route('cart.remove', $item->id) }}" method="POST" data-confirm="Remove this item from your cart?">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-sm btn-outline-danger">
