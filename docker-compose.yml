@@ -25,6 +25,7 @@ services:
       CACHE_STORE: redis
       SESSION_DRIVER: redis
       QUEUE_CONNECTION: redis
+      RUN_QUEUE_WORKERS: "${RUN_QUEUE_WORKERS:-true}"
       REDIS_HOST: redis
       REDIS_PORT: 6379
       FILESYSTEM_DISK: "${FILESYSTEM_DISK:-local}"

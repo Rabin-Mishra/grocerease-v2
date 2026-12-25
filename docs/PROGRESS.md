@@ -165,3 +165,10 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 - Verified with one build of the finished Phase 1 Dockerfile (F-1, F-8 and F-10 together), not one build per commit.
 
 - `php artisan test`: 78 passed (504 assertions)
+
+### fix(F-2): add queue tables and make the queue workers optional
+
+- Migration for `jobs`, `job_batches` and `failed_jobs`.
+- `RUN_QUEUE_WORKERS` (default `true`) controls the two Supervisor workers. The scheduler always runs. Checked in Compose: both workers start and stay up.
+
+- `php artisan test`: 78 passed (504 assertions)

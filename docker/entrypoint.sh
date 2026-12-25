@@ -3,6 +3,9 @@ set -e
 
 echo "🚀 Starting GrocerEase v2 Container Initialization..."
 
+# Supervisor reads this to decide whether to start the queue workers.
+export RUN_QUEUE_WORKERS="${RUN_QUEUE_WORKERS:-true}"
+
 # Ensure storage directories exist and have proper permissions
 mkdir -p /var/www/html/storage/framework/cache/data \
          /var/www/html/storage/framework/sessions \
