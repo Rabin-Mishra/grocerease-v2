@@ -1,79 +1,108 @@
 # Deploying GrocerEase
 
-- [Free public demo on Koyeb](#free-public-demo-on-koyeb): one container, SQLite, sandbox payments, no admin.
+- [Free public demo on SnapDeploy](#free-public-demo-on-snapdeploy): one container, SQLite, sandbox payments, no admin. This is how the [live demo](https://grocerease-92e7a.containers.snapdeploy.app) runs.
 - [Docker Compose on a VM](#docker-compose-on-a-vm): the same image with PostgreSQL and Redis, for a real shop.
+- [Other free hosts](#other-free-hosts): notes on what else was considered.
 
-## Free public demo on Koyeb
+## Free public demo on SnapDeploy
 
-Facts from Koyeb's documentation, checked in December 2026:
+The free tier, as seen in the SnapDeploy dashboard in December 2026 (check it again before you start, free plans change):
 
-- The [free instance](https://www.koyeb.com/docs/reference/instances) has 512 MB RAM, 0.1 vCPU and 2 GB disk. There is one per organization, in Frankfurt or Washington, D.C.
-- It [sleeps after 1 hour](https://www.koyeb.com/docs/run-and-scale/scale-to-zero) without traffic. This cannot be changed.
-- Signing up [requires a credit card](https://www.koyeb.com/docs/faqs/pricing), with a temporary $29 authorization.
-- Koyeb announces that it is joining Mistral AI, and the free "Starter" plan is described in the docs but not on the pricing page. **Check that the free instance is still offered to new accounts before you start.**
+- 512 MB RAM, 0.25 vCPU, ARM64. No credit card needed.
+- 100 running hours per month. The container **sleeps after 15 minutes** without traffic, and a visitor who wakes it waits up to about a minute.
+- **5 deployments per 12 hours, and failed deployments count.** Test the image locally first (see step 1).
+- No custom domain on the free plan; the app gets `https://<name>.containers.snapdeploy.app`.
+- The **Dockerfile must be at most 3,000 bytes with at most 2 build stages**. This repository's Dockerfile is kept within that limit; if you change it, check with `wc -c Dockerfile` and `grep -ci "^FROM" Dockerfile`.
 
-In a local test with the same limits the app used about 70 MB of memory and needed about 33 seconds from start to first response. A visitor who wakes the demo has to wait about that long.
+Do not add an uptime monitor to keep the demo awake: it would use up the monthly hours.
 
-### 1. Prepare the values
+### 1. Prepare and test locally
 
 ```bash
 echo "base64:$(openssl rand -base64 32)"   # APP_KEY
 openssl rand -hex 8                        # DEMO_CUSTOMER_PASSWORD
 ```
 
-The demo password is shown to every visitor on the login page. Never use one of your real passwords.
+The demo password is shown to every visitor on the login page. Never use one of your real passwords. Keep `APP_KEY` in a password manager, not in notes or chat.
 
-### 2. Create the service
+SnapDeploy builds for ARM64, so test that architecture before using a deployment (needs Docker Buildx and QEMU/binfmt on an x86 machine):
 
-1. In the Koyeb control panel choose **Create Web Service → GitHub** and select `Rabin-Mishra/grocerease-v2` and the branch to deploy.
-2. **Builder:** Dockerfile (location `Dockerfile`, no overrides, not privileged).
-3. **Instance:** Free. **Region:** Frankfurt (closer to Nepal and Europe) or Washington, D.C.
-4. **Exposed port:** `8000`, protocol HTTP, path `/`.
-5. **Health check:** HTTP, port `8000`, path `/up`, method GET, grace period **180 s**, interval 60 s, timeout 10 s, restart limit 3. The default grace period of 5 s is too short for 0.1 vCPU.
-6. Add the environment variables below and deploy.
+```bash
+docker buildx build --platform linux/arm64 -t grocerease:arm64 --load .
+docker run --rm --platform linux/arm64 -p 8000:8000 --env-file demo.env grocerease:arm64
+```
+
+`demo.env` holds the same variables as step 3 (with `APP_URL=http://localhost:8000` and `SESSION_SECURE_COOKIE=false` for a local test). Don't commit it.
+
+### 2. Create the container
+
+1. **New container → GitHub**, select `Rabin-Mishra/grocerease-v2`, branch `main`.
+2. **Build:** Dockerfile. SnapDeploy may also detect Node because of `package.json`; the Dockerfile is what gets built.
+3. **Port:** `8000`. The base image also exposes 9000, so set 8000 explicitly. nginx inside the container listens on `$PORT`, which SnapDeploy sets from this value.
+4. **Start command:** SnapDeploy asks for one and rejects a bare script path ("is a script file"). Use:
+
+   ```
+   sh /var/www/html/docker/entrypoint.sh /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf
+   ```
+
+   This is the image's own `ENTRYPOINT` + `CMD`, so behaviour is the same as `docker run`.
+5. **Add-ons:** SnapDeploy scans the code and offers Redis, PostgreSQL and Memcached. Mark each as **external / not needed**: demo mode uses SQLite and files.
+6. **Auto Deploy on Push:** leave **off**, so README or docs commits don't spend one of the 5 deployments. Deploy by hand when the code changes.
+7. Add the environment variables below and deploy. The image's `HEALTHCHECK` calls `/up`; the deployment finishes when SnapDeploy reports healthy targets.
 
 ### 3. Environment variables
 
-Create the values marked *secret* under **Secrets** and refer to them as `{{ secret.NAME }}`.
-
-| Variable | Value | Secret? | Purpose |
+| Variable | Value | Sensitive? | Purpose |
 |---|---|---|---|
 | `APP_DEMO` | `true` | no | Demo mode. **Deletes and re-seeds the SQLite database on every start** |
 | `APP_KEY` | generated above | **yes** | Encrypts cookies and sessions |
 | `APP_ENV` | `production` | no | Caches configuration, turns on secure cookies and the safety checks |
 | `APP_DEBUG` | `false` | no | The app refuses to start with `true` in production |
 | `APP_NAME` | `GrocerEase` | no | Display name |
-| `APP_URL` | `https://{{ KOYEB_PUBLIC_DOMAIN }}` | no | Base of all links and payment callbacks. Change it when you add a custom domain |
-| `TRUSTED_PROXIES` | `*` | no | Reads the visitor's IP address from Koyeb's proxy, for the rate limits |
+| `APP_URL` | `https://<name>.containers.snapdeploy.app` | no | Base of all links and payment callbacks |
+| `TRUSTED_PROXIES` | `*` | no | Reads the visitor's IP address from the platform's load balancer, for the rate limits |
 | `DEMO_CUSTOMER_EMAIL` | for example `demo@example.com` | no | Demo login, shown on the login page |
 | `DEMO_CUSTOMER_PASSWORD` | generated above | no (public by design) | Demo login, shown on the login page |
-| `ESEWA_SECRET_KEY` | the sandbox key from `.env.example` | no (published by eSewa) | Signs eSewa requests. Without it eSewa is not offered |
-| `KHALTI_SECRET_KEY` | `live_secret_key` from the **sandbox** dashboard, <https://develop-admin.khalti.com> | **yes** | Optional. Without it Khalti is not offered |
-| `DEMO_ESEWA_ID`, `DEMO_ESEWA_PASSWORD`, `DEMO_ESEWA_MPIN`, `DEMO_ESEWA_TOKEN` | from <https://developer.esewa.com.np/pages/Test-credentials> | no (published by eSewa) | Optional. Shown on the eSewa payment page |
+| `ESEWA_SECRET_KEY` | the sandbox key from `.env.example` | no (published by eSewa) | **Required in demo mode.** The app refuses to start without the eSewa sandbox key |
+| `KHALTI_SECRET_KEY` | `null`, or the `live_secret_key` from the Khalti **sandbox** dashboard, <https://develop-admin.khalti.com> | **yes** if set | Optional. Khalti is only offered when this is set |
+| `DEMO_ESEWA_ID`, `DEMO_ESEWA_PASSWORD`, `DEMO_ESEWA_MPIN`, `DEMO_ESEWA_TOKEN` | `null`, or the values from <https://developer.esewa.com.np/pages/Test-credentials> | no (published by eSewa) | Optional. Shown on the eSewa payment page |
+
+**SnapDeploy's "required variables" list.** SnapDeploy reads `.env.example` and insists on a value for variables the demo doesn't use (`AWS_*`, `R2_*`, `SEED_ADMIN_PASSWORD`, `SEED_TEST_PASSWORD`, `KHALTI_SECRET_KEY`, `DEMO_ESEWA_*`). Set them to the string `null`: Laravel's `env()` turns `null` into a real null, so they behave as if unset (no S3/R2, no seeded admin or test users, Khalti hidden).
 
 You don't need to set:
 
-- `PORT`: Koyeb sets it from the exposed port.
+- `PORT`: SnapDeploy sets it from the port in step 2.
 - `ESEWA_PRODUCT_CODE`, `ESEWA_PAYMENT_URL`, `KHALTI_INITIATE_URL`, `KHALTI_VERIFY_URL`: the defaults are the sandbox values, and demo mode refuses to start with anything else.
 - Database, session, cache, queue and mail settings: demo mode fixes them (SQLite, files, no queue, mail to the log).
 
 ### 4. Check it
 
-- `/up` returns 200, and the homepage shows the yellow banner and product images.
+- The logs end with `✅ Initialization Complete!`, `/up` returns 200, and the homepage shows the yellow banner and product images.
 - `/admin` returns 404.
-- "Use demo customer account" logs you in, and an eSewa checkout reaches the sandbox and returns to **your** domain.
+- "Use demo customer account" logs you in, and an eSewa checkout reaches the sandbox and returns to **your** SnapDeploy address.
 - The sixth quick login attempt shows "429 Too Many Requests". If a *different* network is blocked as well, the visitor IP is not being detected: check `TRUSTED_PROXIES`.
 
 Then put the address into the **Live demo** section of the README.
 
-### 5. Custom domain (optional)
+### 5. Troubleshooting
 
-Koyeb's docs don't say clearly whether the free plan includes custom domains. The [pricing FAQ](https://www.koyeb.com/docs/faqs/pricing) gives numbers only for paid plans, while the [pricing page](https://www.koyeb.com/pricing) says "ten custom domain for free". Look at the **Domains** page of your account. If you can add one:
+Problems met while setting up the live demo:
 
-1. Koyeb: **Domains → Create domain**, enter `grocerease.rabinmishra.com.np` and assign it to the app. Copy the CNAME target it shows (it ends in `.cname.koyeb.app`).
-2. Cloudflare: **DNS → Add record**, type `CNAME`, name `grocerease`, target from step 1, proxy status **DNS only** (grey cloud). Koyeb's docs don't cover Cloudflare's proxy. With it on, the app would also see Cloudflare's addresses instead of the visitors', and the rate limits would hit unrelated visitors together.
-3. Koyeb: click **Refresh**. [Validation](https://www.koyeb.com/docs/run-and-scale/domains) usually takes under five minutes, in rare cases up to four hours. The TLS certificate is issued automatically.
-4. Set `APP_URL=https://grocerease.rabinmishra.com.np` and redeploy, so that payments return to this domain.
+| Symptom | Cause | Fix |
+|---|---|---|
+| `VALIDATION_FAILED` before the build starts | Dockerfile over 3,000 bytes or more than 2 stages | Keep the Dockerfile within the limits above. The unused Vite stage was removed for this reason |
+| Popup listing "required" environment variables | SnapDeploy scans `.env.example` | Set unused ones to `null` (see step 3) |
+| "Start Command Required", deployment fails after ~20 s | No start command | Use the command in step 2 |
+| "is a script file" | Start command was only the entrypoint path | Prefix it with `sh` and pass the supervisord command, as in step 2 |
+| Container exits at boot: missing eSewa key | `ESEWA_SECRET_KEY` empty in demo mode | Set the sandbox key from `.env.example` |
+| Old "FAILED" badge after a good deployment | Status of an earlier attempt | Refresh the page; check the latest deployment's details |
+
+## Other free hosts
+
+Considered in December 2026; check current terms yourself:
+
+- **Koyeb:** free instance (512 MB, 0.1 vCPU), but sign-up requires a credit card. Not tested, but the image should run there with the same variables (`APP_URL=https://{{ KOYEB_PUBLIC_DOMAIN }}`, health check `/up` with a long grace period).
+- **Render:** a free web service works, but free instance hours are shared across all services in an account.
 
 ## Docker Compose on a VM
 
