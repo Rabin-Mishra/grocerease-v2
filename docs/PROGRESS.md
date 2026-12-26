@@ -183,7 +183,7 @@ Each finding is re-checked against the code first, gets a test when behaviour ch
 ### fix(F-10): commit the npm lockfile, use npm ci and check /up
 
 - `package-lock.json` committed, `npm ci` in the Dockerfile, `HEALTHCHECK` uses `/up`.
-- **Recommendation, not done:** the frontend stage could be removed. Vite/Tailwind output is only used by `welcome.blade.php`, which no route shows. Removing it would drop Node from the build and save build time.
+- **Recommendation, done later** on `fix/snapdeploy-dockerfile`: the frontend stage could be removed. Vite/Tailwind output is only used by `welcome.blade.php`, which no route shows. Removing it would drop Node from the build and save build time.
 - Verified with one build of the finished Phase 1 Dockerfile (F-1, F-8 and F-10 together), not one build per commit.
 
 - `php artisan test`: 78 passed (504 assertions)
@@ -297,7 +297,7 @@ The demo has never run on Koyeb itself, and no payment has been completed agains
 7. **Secure cookies** are now the default in production. A Compose deployment without HTTPS needs `SESSION_SECURE_COOKIE=false`, or logins fail.
 8. **Local database:** run `php artisan migrate` once to add the queue tables.
 9. **Documentation you may want to delete:** `grocerease_v2_ultimate_documentation.md`, `grocerease_v2_ultimate_documentation.txt`, `local_testing_guide.md`.
-10. **The frontend build stage** could be removed; it only serves the unused `welcome` page.
+10. **The frontend build stage** has since been removed; it only served the unused `welcome` page.
 
 ## Not fixed, and known limits
 

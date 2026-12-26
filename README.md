@@ -30,7 +30,7 @@ graph TD
     Service -->|Cloud Storage Driver| S3[Cloudflare R2 / AWS S3]
 ```
 
-The storefront and admin UI are server-rendered Blade views styled with **Bootstrap 5.3 from a CDN**. The Vite/Tailwind build only serves Laravel's unused `welcome` page.
+The storefront and admin UI are server-rendered Blade views styled with **Bootstrap 5.3 from a CDN**. The Vite/Tailwind build only serves Laravel's unused `welcome` page, so the Docker image does not include it.
 
 ### Key Technical Achievements by Stage
 
