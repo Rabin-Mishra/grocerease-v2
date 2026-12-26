@@ -14,31 +14,37 @@
     </style>
 </head>
 <body>
+    @php $demo = \App\Support\DemoMode::enabled(); @endphp
     <div class="container">
-        <div class="spinner"></div>
-        <h2>Redirecting to eSewa...</h2>
-        <p>Please wait while we transfer you to the secure payment portal.</p>
+        @if($demo)
+            @include('partials.demo-banner')
+            <h2>Pay with the eSewa sandbox</h2>
+            <p>No real money is involved. Log in on the next page with a test account:</p>
+            @if(config('demo.esewa.id'))
+                <p>
+                    eSewa ID: <strong>{{ config('demo.esewa.id') }}</strong><br>
+                    Password: <strong>{{ config('demo.esewa.password') }}</strong><br>
+                    MPIN: <strong>{{ config('demo.esewa.mpin') }}</strong><br>
+                    Token: <strong>{{ config('demo.esewa.token') }}</strong>
+                </p>
+            @endif
+            <p><a href="{{ config('demo.esewa.docs_url') }}" target="_blank" rel="noopener">eSewa's official test credentials</a></p>
+        @else
+            <div class="spinner"></div>
+            <h2>Redirecting to eSewa...</h2>
+            <p>Please wait while we transfer you to the secure payment portal.</p>
+        @endif
         
-        <form id="esewa-form" action="{{ $formData['url'] }}" method="POST">
+        <form id="esewa-form" action="{{ $formData['url'] }}" method="POST" @unless($demo) data-auto-submit @endunless>
             @foreach($formData as $key => $value)
                 @if($key !== 'url')
                     <input type="hidden" name="{{ $key }}" value="{{ $value }}">
                 @endif
             @endforeach
-            <button type="submit" id="manual-btn" style="display: none;">Click here if not redirected</button>
+            <button type="submit" id="manual-btn" @unless($demo) style="display: none;" @endunless>{{ $demo ? 'Continue to eSewa sandbox' : 'Click here if not redirected' }}</button>
         </form>
     </div>
 
-    <script>
-        document.addEventListener("DOMContentLoaded", function() {
-            setTimeout(function() {
-                document.getElementById('esewa-form').submit();
-            }, 1000);
-            
-            setTimeout(function() {
-                document.getElementById('manual-btn').style.display = 'inline-block';
-            }, 3000);
-        });
-    </script>
+    <script src="{{ \App\Support\Asset::url('js/esewa-redirect.js') }}"></script>
 </body>
 </html>

@@ -11,25 +11,40 @@ use Illuminate\Support\Str;
 
 class CartService
 {
-    public function getOrCreateCart(Request $request): Cart
+    /**
+     * The visitor's existing cart, or null. Never writes to the database, so it
+     * is safe on every page view.
+     */
+    public function findCart(Request $request): ?Cart
     {
         if (auth()->check()) {
-            return Cart::firstOrCreate(['user_id' => auth()->id()]);
+            return Cart::where('user_id', auth()->id())->first();
         }
 
-        $sessionCartId = $request->session()->get('cart_id');
-        
-        if ($sessionCartId) {
-            $cart = Cart::where('session_id', $sessionCartId)->whereNull('user_id')->first();
-            if ($cart) {
-                return $cart;
-            }
+        $sessionCartId = $request->hasSession() ? $request->session()->get('cart_id') : null;
+
+        return $sessionCartId
+            ? Cart::where('session_id', $sessionCartId)->whereNull('user_id')->first()
+            : null;
+    }
+
+    /**
+     * Only for adding items: everything else must use findCart().
+     */
+    public function getOrCreateCart(Request $request): Cart
+    {
+        if ($cart = $this->findCart($request)) {
+            return $cart;
+        }
+
+        if (auth()->check()) {
+            return Cart::firstOrCreate(['user_id' => auth()->id()]);
         }
 
         $newSessionId = (string) Str::uuid();
         $cart = Cart::create(['session_id' => $newSessionId]);
         $request->session()->put('cart_id', $newSessionId);
-        
+
         return $cart;
     }
 
@@ -55,85 +70,87 @@ class CartService
                 'cart_id' => $cart->id,
                 'product_id' => $productId,
                 'quantity' => $newQuantity,
-                'price' => $product->price,
             ]);
         }
     }
 
     public function removeItem(Request $request, int $cartItemId): void
     {
-        $cart = $this->getOrCreateCart($request);
-        CartItem::where('id', $cartItemId)->where('cart_id', $cart->id)->delete();
+        $this->findCart($request)?->items()->where('id', $cartItemId)->delete();
     }
 
-    public function updateQuantity(Request $request, int $cartItemId, int $qty): void
+    /**
+     * Returns false when the product can no longer be bought. The item is then
+     * removed, because a cart must not hold a zero quantity.
+     */
+    public function updateQuantity(Request $request, int $cartItemId, int $qty): bool
     {
-        $cart = $this->getOrCreateCart($request);
-        $cartItem = CartItem::where('id', $cartItemId)->where('cart_id', $cart->id)->firstOrFail();
-        
-        if ($qty < 1) {
-            $qty = 1;
+        $cartItem = CartItem::where('id', $cartItemId)
+            ->where('cart_id', $this->findCart($request)?->id)
+            ->firstOrFail();
+
+        $available = $this->availableStock($cartItem->product);
+
+        if ($available < 1) {
+            $cartItem->delete();
+
+            return false;
         }
 
-        $maxStock = $cartItem->product->stock_quantity ?? 0;
-        $qty = min($qty, $maxStock);
+        $cartItem->update(['quantity' => min(max($qty, 1), $available)]);
 
-        $cartItem->update(['quantity' => $qty]);
+        return true;
+    }
+
+    private function availableStock(?Product $product): int
+    {
+        return $product?->status === 'active' ? $product->stock_quantity : 0;
     }
 
     public function getCartWithItems(Request $request): ?Cart
     {
-        $cart = $this->getOrCreateCart($request);
-        $cart->load(['items.product.primaryImage']);
-        return $cart;
+        return $this->findCart($request)?->load(['items.product.primaryImage']);
     }
 
     public function getItemCount(Request $request): int
     {
-        $cart = $this->getOrCreateCart($request);
-        return CartItem::where('cart_id', $cart->id)->sum('quantity') ?: 0;
+        return (int) ($this->findCart($request)?->items()->sum('quantity') ?? 0);
     }
 
     public function getSubtotal(Request $request): float
     {
-        $cart = $this->getOrCreateCart($request);
         $subtotal = 0;
-        
-        foreach ($cart->items as $item) {
-            $unitPrice = $item->product->price ?? $item->price;
-            $subtotal += $unitPrice * $item->quantity;
+
+        foreach ($this->findCart($request)?->items ?? [] as $item) {
+            $subtotal += $item->product->price * $item->quantity;
         }
-        
+
         return (float) $subtotal;
     }
 
     public function mergeGuestCartOnLogin(User $user, ?string $guestCartId): void
     {
-        if (!$guestCartId) return;
+        if (! $guestCartId) {
+            return;
+        }
 
         $guestCart = Cart::where('session_id', $guestCartId)->whereNull('user_id')->first();
-        if (!$guestCart) return;
+        if (! $guestCart) {
+            return;
+        }
 
         $userCart = Cart::firstOrCreate(['user_id' => $user->id]);
 
-        foreach ($guestCart->items as $guestItem) {
-            $userItem = CartItem::where('cart_id', $userCart->id)
-                ->where('product_id', $guestItem->product_id)
-                ->first();
+        foreach ($guestCart->items()->with('product')->get() as $guestItem) {
+            $available = $this->availableStock($guestItem->product);
 
-            $maxStock = $guestItem->product->stock_quantity ?? 0;
-
-            if ($userItem) {
-                $newQuantity = min($userItem->quantity + $guestItem->quantity, $maxStock);
-                $userItem->update(['quantity' => $newQuantity]);
-            } else {
-                CartItem::create([
-                    'cart_id' => $userCart->id,
-                    'product_id' => $guestItem->product_id,
-                    'quantity' => min($guestItem->quantity, $maxStock),
-                    'price' => $guestItem->price,
-                ]);
+            if ($available < 1) {
+                continue;
             }
+
+            $userItem = $userCart->items()->firstOrNew(['product_id' => $guestItem->product_id]);
+            $userItem->quantity = min((int) $userItem->quantity + $guestItem->quantity, $available);
+            $userItem->save();
         }
 
         $this->clearCart($guestCart);

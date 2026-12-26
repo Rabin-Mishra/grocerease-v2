@@ -4,7 +4,7 @@
 Author: Antigravity AI Senior Architect
 Target: Rabin Mishra | IT Engineer | NEC Regd: 97236
 Project: GrocerEase v2
-Tech Stack: Laravel 11, PHP 8.3, SQLite/PostgreSQL, S3/Cloudflare R2, Bootstrap 5
+Tech Stack: Laravel 13, PHP 8.3, SQLite/PostgreSQL, S3/Cloudflare R2, Bootstrap 5
 Date: May 18, 2026
 ================================================================================
 
@@ -17,22 +17,22 @@ vulnerable, unauthenticated procedural scripts, direct database query injections
 IP-based shopping carts, and local disk image persistence. 
 
 This v2 system transforms GrocerEase into an enterprise-grade platform. Built 
-on Laravel 11 and PHP 8.3, it introduces a clean Service-Repository pattern, 
+on Laravel 13 and PHP 8.3, it introduces a service layer, 
 strict role-based access controls, automatic guest-to-customer cart merging, 
 atomic checkouts with double-spend protection, dual Nepalese payment gateways 
 (eSewa v2 and Khalti), custom GD image processing, fully decoupled S3-compatible 
-object storage (Cloudflare R2 / DigitalOcean Spaces), a widescreen fluid design, 
+object storage (Cloudflare R2 / AWS S3), a widescreen fluid design, 
 and responsive UI layouts with advanced navigation controls.
 
 --------------------------------------------------------------------------------
 2. SYSTEM ARCHITECTURE & DESIGN PATTERNS
 --------------------------------------------------------------------------------
-GrocerEase v2 uses a highly decoupled Service-Repository pattern to separate 
+GrocerEase v2 uses a service layer (no repository classes) to separate 
 business validation, database operations, third-party payment gateways, and 
 image optimization from controller actions.
 
 [Client Browser] 
-       │ (HTTP Requests & WebSockets)
+       │ (HTTP requests)
        ▼
 [Controllers Layer] (Thin, Handles Requests & Responses)
        │
@@ -66,8 +66,7 @@ STAGE 3: ENTERPRISE AUTHENTICATION & ADMIN PROTECTION
   restricted routes.
 * Friendly Visibility Guards: The "Admin Terminal" link is completely hidden 
   from guests and standard customers. If standard users attempt to access the 
-  admin area directly, they are greeted by a descriptive 403 Forbidden page 
-  instructing them exactly how to log out of their account and log in as admin.
+  admin area directly, they get a plain "403 Access denied." response.
   Once logged in as an administrator, the green dropdown navbar dynamically 
   reveals the "Admin Dashboard" button.
 
@@ -97,7 +96,7 @@ STAGE 6: ATOMIC CHECKOUT & DOUBLE-SPEND MITIGATION
   simultaneously, driving inventory below zero and causing overselling.
 * V2 Accomplishment: Engineered transactional checkout inside 'OrderService'.
 * Concurrency Defense: Uses 'DB::transaction' with pessimistic locking 
-  ('sharedLock'/'lockForUpdate'). It snapshots live product catalog prices at 
+  ('lockForUpdate'). It snapshots live product catalog prices at 
   the millisecond of checkout and instantly rolls back the entire checkout if 
   any item stock drops below requested levels.
 
@@ -125,9 +124,9 @@ STAGE 9: DECOUPLED CLOUD STORAGE & IMAGE MIGRATOR
 * Cloud Ready: In local development, the system uses 'local' storage. For staging 
   and production deployment, changing a single line in '.env' ('FILESYSTEM_DISK=r2') 
   redirects all uploads and serves all assets directly from Cloudflare R2 or 
-  DigitalOcean Spaces with ZERO code modifications.
+  AWS S3 with ZERO code modifications.
 * Console Migration Tool: Built and executed `php artisan grocerease:migrate-images`, 
-  which scanned all 48 legacy catalog images, uploaded them to the new active 
+  which scans the legacy catalog images, uploaded them to the new active 
   storage engine, and updated all database references without a single error.
 
 STAGE 10: FLUID WIDESCREEN, SECTION SCROLLS & MOBILE RESPONSIVENESS

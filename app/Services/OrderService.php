@@ -2,13 +2,13 @@
 
 namespace App\Services;
 
+use App\Exceptions\CheckoutException;
+use App\Models\Cart;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\Cart;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Exception;
 
 class OrderService
 {
@@ -19,13 +19,21 @@ class OrderService
         $this->cartService = $cartService;
     }
 
-    public function placeOrder(User $user, Cart $cart, array $checkoutData): Order
+    /**
+     * The only shipping rule: used for the order itself and by the cart and checkout pages.
+     */
+    public static function shippingFee(float $subtotal): int
+    {
+        return $subtotal >= config('shop.free_shipping_threshold') ? 0 : config('shop.shipping_fee');
+    }
+
+    public function placeOrder(User $user, ?Cart $cart, array $checkoutData): Order
     {
         return DB::transaction(function () use ($user, $cart, $checkoutData) {
-            $cart->load('items');
+            $cart?->load('items');
 
-            if ($cart->items->isEmpty()) {
-                throw new Exception('Cart is empty');
+            if (! $cart || $cart->items->isEmpty()) {
+                throw new CheckoutException('Your cart is empty.');
             }
 
             // Lock every product row in the cart (SELECT ... FOR UPDATE) for the rest
@@ -42,16 +50,20 @@ class OrderService
             foreach ($cart->items as $item) {
                 $product = $lockedProducts->get($item->product_id);
 
-                if (!$product || $product->stock_quantity < $item->quantity) {
+                if ($product && $product->status !== 'active') {
+                    throw new CheckoutException("'{$product->title}' is no longer available.");
+                }
+
+                if (! $product || $product->stock_quantity < $item->quantity) {
                     $title = $product->title ?? 'Unknown Product';
                     $stock = $product->stock_quantity ?? 0;
-                    throw new Exception("'{$title}' has only {$stock} left.");
+                    throw new CheckoutException("'{$title}' has only {$stock} left.");
                 }
-                
+
                 $subtotal += $product->price * $item->quantity;
             }
 
-            $shippingFee = $subtotal < 2000 ? 150 : 0;
+            $shippingFee = self::shippingFee($subtotal);
             $total = $subtotal + $shippingFee;
 
             $order = Order::create([
@@ -83,5 +95,67 @@ class OrderService
 
             return $order;
         });
+    }
+
+    /**
+     * Cancel an order whose online payment never arrived. The conditions are
+     * checked again under a row lock, so running this twice, or at the same time
+     * as a payment callback, restocks the items at most once.
+     */
+    public function cancelUnpaidOrder(Order $order): bool
+    {
+        return DB::transaction(function () use ($order) {
+            $locked = Order::lockForUpdate()->findOrFail($order->id);
+
+            if ($locked->order_status !== 'placed' || ! $locked->awaitsOnlinePayment()) {
+                return false;
+            }
+
+            $this->cancelAndRestock($locked);
+
+            return true;
+        });
+    }
+
+    /**
+     * Move an order to a new status if the transition is allowed, returning its
+     * items to stock on cancellation. The row lock prevents a double restock.
+     */
+    public function updateStatus(Order $order, string $status): bool
+    {
+        return DB::transaction(function () use ($order, $status) {
+            $locked = Order::lockForUpdate()->findOrFail($order->id);
+
+            if (! $locked->canTransitionTo($status)) {
+                return false;
+            }
+
+            $status === 'cancelled'
+                ? $this->cancelAndRestock($locked)
+                : $locked->update(['order_status' => $status]);
+
+            return true;
+        });
+    }
+
+    /**
+     * Must run inside a transaction that holds a lock on the order row.
+     */
+    private function cancelAndRestock(Order $order): void
+    {
+        $items = $order->items()->get();
+
+        // Same lock order as placeOrder(), to avoid deadlocks.
+        $products = Product::whereIn('id', $items->pluck('product_id'))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+
+        foreach ($items as $item) {
+            $products->get($item->product_id)?->increment('stock_quantity', $item->quantity);
+        }
+
+        $order->update(['order_status' => 'cancelled']);
     }
 }

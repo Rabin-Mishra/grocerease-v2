@@ -36,10 +36,12 @@ return [
         'payment_url' => env('ESEWA_PAYMENT_URL', 'https://rc-epay.esewa.com.np/api/epay/main/v2/form'),
     ],
 
+    // Defaults are the sandbox hosts; production is https://khalti.com/api/v2/.
+    // https://docs.khalti.com/khalti-epayment/
     'khalti' => [
         'secret_key' => env('KHALTI_SECRET_KEY'),
-        'initiate_url' => env('KHALTI_INITIATE_URL', 'https://a.khalti.com/api/v2/epayment/initiate/'),
-        'verify_url' => env('KHALTI_VERIFY_URL', 'https://a.khalti.com/api/v2/epayment/lookup/'),
+        'initiate_url' => env('KHALTI_INITIATE_URL', 'https://dev.khalti.com/api/v2/epayment/initiate/'),
+        'verify_url' => env('KHALTI_VERIFY_URL', 'https://dev.khalti.com/api/v2/epayment/lookup/'),
     ],
 
     'slack' => [

@@ -19,13 +19,13 @@
         <!-- Images -->
         <div class="col-md-5 mb-4 mb-md-0">
             <div class="border rounded p-3 text-center mb-3">
-                <img src="{{ optional($product->primaryImage)->image_url ?? asset('images/placeholder.png') }}" class="img-fluid" alt="{{ $product->title }}" style="max-height: 400px; object-fit: contain;" id="mainImage">
+                <img src="{{ optional($product->primaryImage)->image_url ?? asset('images/placeholder.jpg') }}" class="img-fluid" alt="{{ $product->title }}" style="max-height: 400px; object-fit: contain;" id="mainImage">
             </div>
             
             @if($product->images && $product->images->count() > 1)
             <div class="d-flex gap-2 overflow-auto py-2">
                 @foreach($product->images as $image)
-                <div class="border rounded p-1 cursor-pointer" onclick="document.getElementById('mainImage').src='{{ $image->image_url }}'" style="cursor: pointer; width: 80px; height: 80px;">
+                <div class="border rounded p-1 cursor-pointer" data-main-image="{{ $image->image_url }}" style="cursor: pointer; width: 80px; height: 80px;">
                     <img src="{{ $image->image_url }}" class="img-fluid w-100 h-100" style="object-fit: contain;" alt="Thumbnail">
                 </div>
                 @endforeach
@@ -89,7 +89,7 @@
             <div class="col">
                 <div class="card h-100 border-0 shadow-sm product-card">
                     <a href="{{ route('products.show', $related->slug) }}">
-                        <img src="{{ optional($related->primaryImage)->image_url ?? asset('images/placeholder.png') }}" class="card-img-top p-3" alt="{{ $related->title }}" style="height: 180px; object-fit: contain;">
+                        <img src="{{ optional($related->primaryImage)->image_url ?? asset('images/placeholder.jpg') }}" class="card-img-top p-3" alt="{{ $related->title }}" style="height: 180px; object-fit: contain;">
                     </a>
                     <div class="card-body d-flex flex-column">
                         <h6 class="card-title mb-1">

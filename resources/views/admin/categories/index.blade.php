@@ -63,7 +63,7 @@
                                     <td class="pe-4 text-end">
                                         <a href="{{ route('admin.categories.edit', $category->id) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="fa-solid fa-pen"></i></a>
                                         
-                                        <form action="{{ route('admin.categories.destroy', $category->id) }}" method="POST" class="d-inline-block" onsubmit="return confirm('Delete this category?');">
+                                        <form action="{{ route('admin.categories.destroy', $category->id) }}" method="POST" class="d-inline-block" data-confirm="Delete this category?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="fa-solid fa-trash"></i></button>

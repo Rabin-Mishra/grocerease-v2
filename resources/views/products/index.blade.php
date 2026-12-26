@@ -71,7 +71,7 @@
                     <div class="col">
                         <div class="card h-100 border-0 shadow-sm product-card">
                             <a href="{{ route('products.show', $product->slug) }}">
-                                <img src="{{ optional($product->primaryImage)->image_url ?? asset('images/placeholder.png') }}" class="card-img-top p-3" alt="{{ $product->title }}" style="height: 200px; object-fit: contain;">
+                                <img src="{{ optional($product->primaryImage)->image_url ?? asset('images/placeholder.jpg') }}" class="card-img-top p-3" alt="{{ $product->title }}" style="height: 200px; object-fit: contain;">
                             </a>
                             <div class="card-body d-flex flex-column">
                                 <h6 class="card-title mb-1">

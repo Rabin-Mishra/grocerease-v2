@@ -32,7 +32,7 @@
                         @foreach($order->items as $item)
                         <li class="list-group-item p-4">
                             <div class="d-flex">
-                                <img src="{{ optional($item->product->primaryImage)->image_url ?? asset('images/placeholder.png') }}" class="rounded border p-1 me-3" style="width: 80px; height: 80px; object-fit: contain;">
+                                <img src="{{ optional($item->product->primaryImage)->image_url ?? asset('images/placeholder.jpg') }}" class="rounded border p-1 me-3" style="width: 80px; height: 80px; object-fit: contain;">
                                 <div class="flex-grow-1">
                                     <h6 class="fw-bold mb-1">{{ $item->product_title }}</h6>
                                     <p class="text-muted small mb-0">Rs. {{ number_format($item->unit_price, 2) }} × {{ $item->quantity }}</p>
@@ -87,8 +87,14 @@
                     
                     <div class="d-flex justify-content-between mb-3">
                         <span class="text-muted">Payment Status</span>
-                        <span class="badge {{ $order->payment_status === 'paid' ? 'bg-success' : 'bg-warning' }}">{{ ucfirst($order->payment_status) }}</span>
+                        <span class="badge {{ $order->payment_status === 'paid' ? 'bg-success' : 'bg-warning' }}">{{ ucfirst(str_replace('_', ' ', $order->payment_status)) }}</span>
                     </div>
+
+                    @if($order->awaitsOnlinePayment())
+                        <a href="{{ route("payment.{$order->payment_method}.initiate", $order) }}" class="btn btn-success w-100">
+                            <i class="fa-solid fa-credit-card me-1"></i> Pay now
+                        </a>
+                    @endif
                 </div>
             </div>
 

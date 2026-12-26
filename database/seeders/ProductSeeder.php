@@ -28,7 +28,7 @@ class ProductSeeder extends Seeder
         foreach ($categoriesData as $catTitle) {
             $categories[$catTitle] = Category::create([
                 'title' => $catTitle,
-                'slug' => Str::slug($catTitle)
+                'slug' => Str::slug($catTitle),
             ]);
         }
 
@@ -42,14 +42,14 @@ class ProductSeeder extends Seeder
             'ABC Butchers',
             'Himalayan Java Coffee',
             'NepSweet',
-            'Swastik'
+            'Swastik',
         ];
 
         $brands = [];
         foreach ($brandsData as $brandTitle) {
             $brands[$brandTitle] = Brand::create([
                 'title' => $brandTitle,
-                'slug' => Str::slug($brandTitle)
+                'slug' => Str::slug($brandTitle),
             ]);
         }
 
@@ -162,7 +162,7 @@ class ProductSeeder extends Seeder
                 'brand' => 'Swastik',
                 'price' => 210.00,
                 'images' => ['ghee.jpg', 'swastikGhee.webp', 'GHEE12345.jpg', 'swastikghee123.jpg'],
-            ]
+            ],
         ];
 
         foreach ($productsData as $data) {
@@ -182,7 +182,7 @@ class ProductSeeder extends Seeder
                 ProductImage::create([
                     'product_id' => $product->id,
                     'image_path' => "products/migrated/{$imageName}",
-                    'is_primary' => $index === 0
+                    'is_primary' => $index === 0,
                 ]);
             }
         }

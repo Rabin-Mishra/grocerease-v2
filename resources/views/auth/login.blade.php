@@ -9,6 +9,17 @@
             <h3 class="text-center mb-1">Welcome Back</h3>
             <p class="text-muted text-center mb-4">Log in to your GrocerEase account</p>
 
+            @if(\App\Support\DemoMode::enabled())
+                <div class="alert alert-warning small">
+                    <button type="button" class="btn btn-warning w-100 mb-2" id="use-demo-account"
+                        data-identifier="{{ config('demo.customer.email') }}"
+                        data-password="{{ config('demo.customer.password') }}">
+                        Use demo customer account
+                    </button>
+                    Every visitor shares this account, so please don't enter real personal details.
+                </div>
+            @endif
+
             <form action="{{ route('login.store') }}" method="POST">
                 @csrf
                 <div class="mb-3">

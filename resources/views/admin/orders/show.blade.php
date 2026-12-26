@@ -32,7 +32,7 @@
                                 <tr>
                                     <td class="ps-4">
                                         <div class="d-flex align-items-center">
-                                            <img src="{{ optional($item->product->primaryImage)->image_url ?? asset('images/placeholder.png') }}" class="rounded border p-1 me-3 bg-white" style="width: 50px; height: 50px; object-fit: contain;">
+                                            <img src="{{ optional($item->product->primaryImage)->image_url ?? asset('images/placeholder.jpg') }}" class="rounded border p-1 me-3 bg-white" style="width: 50px; height: 50px; object-fit: contain;">
                                             <div>
                                                 <div class="fw-bold">{{ $item->product_title }}</div>
                                                 <div class="small text-muted">ID: {{ $item->product_id }}</div>
@@ -93,7 +93,7 @@
 
                     <div class="mb-3">
                         <label class="form-label text-muted small fw-bold">Current Status</label>
-                        <select id="order-status-select" class="form-select fw-bold text-uppercase" data-order-id="{{ $order->id }}">
+                        <select id="order-status-select" class="form-select fw-bold text-uppercase" data-order-id="{{ $order->id }}" data-csrf="{{ csrf_token() }}">
                             <option value="placed" {{ $order->order_status == 'placed' ? 'selected' : '' }}>Placed</option>
                             <option value="confirmed" {{ $order->order_status == 'confirmed' ? 'selected' : '' }}>Confirmed</option>
                             <option value="processing" {{ $order->order_status == 'processing' ? 'selected' : '' }}>Processing</option>
@@ -137,7 +137,7 @@
                         <div class="d-flex justify-content-between align-items-center">
                             <span class="text-muted small fw-bold">Payment Status</span>
                             <span class="badge {{ $order->payment_status === 'paid' ? 'bg-success' : 'bg-warning' }} text-uppercase">
-                                {{ $order->payment_status }}
+                                {{ str_replace('_', ' ', $order->payment_status) }}
                             </span>
                         </div>
                         @if($order->payment)
@@ -154,49 +154,5 @@
     </div>
 </div>
 
-<script>
-document.getElementById('update-status-btn').addEventListener('click', function() {
-    const select = document.getElementById('order-status-select');
-    const orderId = select.dataset.orderId;
-    const newStatus = select.value;
-    const btn = this;
-    const alertBox = document.getElementById('status-alert');
-    
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Updating...';
-    alertBox.className = 'alert d-none small';
-
-    fetch(`/admin/orders/${orderId}/status`, {
-        method: 'PATCH',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': '{{ csrf_token() }}',
-            'Accept': 'application/json'
-        },
-        body: JSON.stringify({ status: newStatus })
-    })
-    .then(response => response.json())
-    .then(data => {
-        alertBox.classList.remove('d-none');
-        if (data.success) {
-            alertBox.classList.add('alert-success');
-            alertBox.innerHTML = '<i class="fa-solid fa-check-circle me-1"></i> ' + data.message;
-        } else {
-            alertBox.classList.add('alert-danger');
-            alertBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation me-1"></i> ' + (data.message || 'Error occurred.');
-            // reload to reset dropdown if invalid
-            setTimeout(() => window.location.reload(), 2000);
-        }
-    })
-    .catch(error => {
-        alertBox.classList.remove('d-none');
-        alertBox.classList.add('alert-danger');
-        alertBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation me-1"></i> Network error occurred.';
-    })
-    .finally(() => {
-        btn.disabled = false;
-        btn.innerHTML = 'Update Status';
-    });
-});
-</script>
+<script src="{{ \App\Support\Asset::url('js/admin-order-status.js') }}"></script>
 @endsection

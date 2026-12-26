@@ -1,5 +1,6 @@
+# Rendered to /etc/nginx/nginx.conf by entrypoint.sh, which fills in __PORT__ and __WORKERS__.
 user www-data;
-worker_processes auto;
+worker_processes __WORKERS__;
 pid /run/nginx.pid;
 include /etc/nginx/modules-enabled/*.conf;
 
@@ -13,8 +14,8 @@ http {
     default_type application/octet-stream;
 
     # Logging settings
-    access_log /var/log/nginx/access.log;
-    error_log /var/log/nginx/error.log;
+    access_log /dev/stdout;
+    error_log /dev/stderr;
 
     # Optimization
     sendfile on;
@@ -39,18 +40,14 @@ http {
     gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript image/svg+xml;
 
     server {
-        listen 80 default_server;
-        listen [::]:80 default_server;
+        listen __PORT__ default_server;
+        listen [::]:__PORT__ default_server;
 
         server_name _;
         root /var/www/html/public;
         index index.php index.html;
 
-        # Security headers
-        add_header X-Frame-Options "SAMEORIGIN" always;
-        add_header X-XSS-Protection "1; mode=block" always;
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header Referrer-Policy "no-referrer-when-downgrade" always;
+        include /etc/nginx/security-headers.conf;
 
         location / {
             try_files $uri $uri/ /index.php?$query_string;
@@ -61,7 +58,8 @@ http {
 
         error_page 404 /index.php;
 
-        location ~ \.php$ {
+        # The front controller is the only PHP file that may run.
+        location = /index.php {
             fastcgi_pass 127.0.0.1:9000;
             fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
             include fastcgi_params;
@@ -73,14 +71,18 @@ http {
             fastcgi_read_timeout 180;
         }
 
-        location ~ /\.ht {
-            deny all;
-        }
+        # Never serve these, even if one ends up below public/ by mistake. Only
+        # uploaded files are public: public/storage links to storage/app/public.
+        location ~ /\.(?!well-known/) { return 404; }
+        location ~ \.php$ { return 404; }
+        location ~* ^/(composer\.|package(-lock)?\.json|artisan$|Dockerfile|docker-compose|storage/(app|framework|logs)/) { return 404; }
+        location ~* \.(sqlite|sqlite-journal|sql|log|bak|ini|yml|yaml)$ { return 404; }
 
         # Cache static assets
         location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
             expires 1y;
             add_header Cache-Control "public, no-transform";
+            include /etc/nginx/security-headers.conf;
             access_log off;
         }
     }

@@ -18,6 +18,7 @@ class CartController extends Controller
     {
         $cart = $this->cartService->getCartWithItems($request);
         $subtotal = $this->cartService->getSubtotal($request);
+
         return view('cart.index', compact('cart', 'subtotal'));
     }
 
@@ -25,11 +26,12 @@ class CartController extends Controller
     {
         $request->validate([
             'product_id' => 'required|integer',
-            'quantity' => 'required|integer|min:1|max:99'
+            'quantity' => 'required|integer|min:1|max:99',
         ]);
 
         try {
             $this->cartService->addItem($request, $request->product_id, $request->quantity);
+
             return back()->with('success', 'Item added to cart!');
         } catch (\Exception $e) {
             return back()->with('error', 'Unable to add item to cart. It may be out of stock.');
@@ -40,16 +42,20 @@ class CartController extends Controller
     {
         $request->validate([
             'cart_item_id' => 'required|integer',
-            'quantity' => 'required|integer|min:1|max:99'
+            'quantity' => 'required|integer|min:1|max:99',
         ]);
 
-        $this->cartService->updateQuantity($request, $request->cart_item_id, $request->quantity);
+        if (! $this->cartService->updateQuantity($request, $request->cart_item_id, $request->quantity)) {
+            return back()->with('error', 'This product is no longer available and was removed from your cart.');
+        }
+
         return back()->with('success', 'Cart updated successfully.');
     }
 
     public function remove(Request $request, int $id)
     {
         $this->cartService->removeItem($request, $id);
+
         return back()->with('success', 'Item removed from cart.');
     }
 }

@@ -75,7 +75,7 @@ class Product extends Model
 
     protected function formattedPrice(): Attribute
     {
-        return Attribute::get(fn () => 'Rs. ' . number_format($this->price, 2));
+        return Attribute::get(fn () => 'Rs. '.number_format($this->price, 2));
     }
 
     // ── Boot ──────────────────────────────────────

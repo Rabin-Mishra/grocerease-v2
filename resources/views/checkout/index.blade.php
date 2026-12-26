@@ -79,6 +79,7 @@
                     </div>
                     <div class="card-body">
                         <div class="row g-3">
+                            @if(in_array('esewa', $paymentMethods))
                             <div class="col-md-4">
                                 <label class="border rounded p-3 text-center w-100 cursor-pointer payment-method-card h-100">
                                     <input type="radio" name="payment_method" value="esewa" class="d-none">
@@ -86,13 +87,19 @@
                                     <small class="text-muted">Pay securely via eSewa</small>
                                 </label>
                             </div>
+                            @endif
+                            @if(in_array('khalti', $paymentMethods))
                             <div class="col-md-4">
                                 <label class="border rounded p-3 text-center w-100 cursor-pointer payment-method-card h-100">
                                     <input type="radio" name="payment_method" value="khalti" class="d-none">
                                     <h5 class="text-purple fw-bold mb-2" style="color: #5C2D91;">Khalti</h5>
                                     <small class="text-muted">Pay securely via Khalti</small>
+                                    @if(\App\Support\DemoMode::enabled())
+                                        <small class="d-block mt-2">Sandbox login: {{ config('demo.khalti.id') }}, MPIN {{ config('demo.khalti.mpin') }}, OTP {{ config('demo.khalti.otp') }}</small>
+                                    @endif
                                 </label>
                             </div>
+                            @endif
                             <div class="col-md-4">
                                 <label class="border rounded p-3 text-center w-100 cursor-pointer payment-method-card h-100">
                                     <input type="radio" name="payment_method" value="cod" class="d-none" checked>
@@ -120,7 +127,7 @@
                                 @endphp
                                 <div class="d-flex justify-content-between mb-3 border-bottom pb-2">
                                     <div class="d-flex align-items-center">
-                                        <img src="{{ optional($item->product->primaryImage)->image_url ?? asset('images/placeholder.png') }}" class="rounded me-2 border" style="width: 40px; height: 40px; object-fit: contain;">
+                                        <img src="{{ optional($item->product->primaryImage)->image_url ?? asset('images/placeholder.jpg') }}" class="rounded me-2 border" style="width: 40px; height: 40px; object-fit: contain;">
                                         <div>
                                             <div class="fw-bold small">{{ Str::limit($item->product->title ?? 'Unknown', 25) }} <span class="text-muted">x{{ $item->quantity }}</span></div>
                                             @if($isOut)
@@ -128,7 +135,7 @@
                                             @endif
                                         </div>
                                     </div>
-                                    <div class="fw-bold small">Rs. {{ number_format(($item->product->price ?? $item->price) * $item->quantity, 2) }}</div>
+                                    <div class="fw-bold small">Rs. {{ number_format($item->product->price * $item->quantity, 2) }}</div>
                                 </div>
                             @endforeach
                         </div>
@@ -139,7 +146,7 @@
                         </div>
                         
                         @php
-                            $shipping = $subtotal > 2000 ? 0 : 150;
+                            $shipping = \App\Services\OrderService::shippingFee($subtotal);
                             $total = $subtotal + $shipping;
                         @endphp
                         
@@ -171,36 +178,5 @@
     </form>
 </div>
 
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Address toggle logic
-    const addressRadios = document.querySelectorAll('input[name="address_id"]');
-    const newAddressForm = document.getElementById('new-address-form');
-    
-    addressRadios.forEach(radio => {
-        radio.addEventListener('change', function() {
-            if (this.value === 'new') {
-                newAddressForm.classList.remove('d-none');
-            } else {
-                newAddressForm.classList.add('d-none');
-            }
-        });
-    });
-
-    // Payment method style logic
-    const paymentRadios = document.querySelectorAll('input[name="payment_method"]');
-    paymentRadios.forEach(radio => {
-        radio.addEventListener('change', function() {
-            document.querySelectorAll('.payment-method-card').forEach(card => {
-                card.classList.remove('border-success', 'bg-success-subtle');
-            });
-            this.closest('.payment-method-card').classList.add('border-success', 'bg-success-subtle');
-        });
-        // Initial set
-        if(radio.checked) {
-            radio.closest('.payment-method-card').classList.add('border-success', 'bg-success-subtle');
-        }
-    });
-});
-</script>
+<script src="{{ \App\Support\Asset::url('js/checkout.js') }}"></script>
 @endsection

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Services\PaymentService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class PaymentController extends Controller
@@ -20,26 +21,36 @@ class PaymentController extends Controller
 
     public function initiateEsewa(Order $order)
     {
-        if ($order->user_id !== auth()->id()) {
-            abort(403);
+        if ($blocked = $this->blockUnlessPayable($order, 'esewa')) {
+            return $blocked;
         }
 
-        $formData = $this->paymentService->initiateEsewa($order);
+        try {
+            $pending = $this->paymentService->usablePendingPayment($order);
+            $formData = $this->paymentService->initiateEsewa($order, $pending?->transaction_id);
+        } catch (\Exception $e) {
+            report($e);
 
-        Payment::create([
-            'order_id' => $order->id,
-            'provider' => 'esewa',
-            'transaction_id' => $formData['transaction_uuid'],
-            'amount' => $order->total,
-            'status' => 'pending',
-        ]);
+            return redirect()->route('orders.show', $order)
+                ->with('error', 'Could not start the eSewa payment. Please try again.');
+        }
+
+        if (! $pending) {
+            Payment::create([
+                'order_id' => $order->id,
+                'provider' => 'esewa',
+                'transaction_id' => $formData['transaction_uuid'],
+                'amount' => $order->total,
+                'status' => 'pending',
+            ]);
+        }
 
         return view('payment.esewa_redirect', compact('formData'));
     }
 
     public function esewaSuccess(Request $request)
     {
-        if (!$request->has('data')) {
+        if (! $request->has('data')) {
             return redirect()->route('orders.index')->with('error', 'Invalid payment response.');
         }
 
@@ -52,13 +63,18 @@ class PaymentController extends Controller
                 ->first();
 
             // A callback may only settle the logged-in user's own order.
-            if ($payment && !$this->ownsPayment($payment)) {
+            if ($payment && ! $this->ownsPayment($payment)) {
                 return redirect()->route('orders.index')->with('error', 'Payment verification failed.');
             }
 
-            if ($payment && $payment->status !== 'completed') {
+            // Repeated callback, e.g. the customer refreshed the page.
+            if ($payment && $payment->status === 'completed') {
+                return $this->paymentCompleted($payment->order);
+            }
+
+            if ($payment) {
                 // The signed amount must equal what we asked the customer to pay.
-                if ($this->toPaisa($decodedData['total_amount'] ?? null) !== $this->toPaisa($payment->amount)) {
+                if ($this->paymentService->toPaisa($decodedData['total_amount'] ?? null) !== $this->paymentService->toPaisa($payment->amount)) {
                     $payment->update([
                         'status' => 'failed',
                         'provider_response' => $decodedData,
@@ -67,26 +83,25 @@ class PaymentController extends Controller
                     return redirect()->route('orders.index')->with('error', 'Payment verification failed.');
                 }
 
-                $payment->update([
-                    'status' => 'completed',
-                    'provider_response' => $decodedData,
-                    'verified_at' => now(),
-                ]);
-
-                $payment->order->update([
-                    'payment_status' => 'paid',
-                ]);
-
-                return redirect()->route('orders.show', ['order' => $payment->order_id, 'paid' => 1])
-                    ->with('success', 'Payment successful!');
+                return $this->paymentCompleted($this->paymentService->completePayment($payment, $decodedData));
             }
         }
 
         return redirect()->route('orders.index')->with('error', 'Payment verification failed.');
     }
 
-    public function esewaFailure()
+    public function esewaFailure(Request $request)
     {
+        $order = Order::where('user_id', auth()->id())->find((int) $request->query('order'));
+
+        if ($order) {
+            // Close the attempt so "Pay now" starts a new one. If eSewa confirms this
+            // attempt later after all, a verified callback can still complete it.
+            $order->payments()->where('provider', 'esewa')->where('status', 'pending')->update(['status' => 'failed']);
+
+            return redirect()->route('orders.show', $order)->with('error', 'Payment cancelled or failed.');
+        }
+
         return redirect()->route('orders.index')->with('error', 'Payment cancelled or failed.');
     }
 
@@ -94,24 +109,33 @@ class PaymentController extends Controller
 
     public function initiateKhalti(Order $order)
     {
-        if ($order->user_id !== auth()->id()) {
-            abort(403);
+        if ($blocked = $this->blockUnlessPayable($order, 'khalti')) {
+            return $blocked;
         }
 
         try {
-            $pidx = $this->paymentService->initiateKhalti($order);
+            if ($pending = $this->paymentService->usablePendingPayment($order)) {
+                return redirect()->away($pending->provider_response['payment_url']);
+            }
+
+            $khalti = $this->paymentService->initiateKhalti($order);
 
             Payment::create([
                 'order_id' => $order->id,
                 'provider' => 'khalti',
-                'transaction_id' => $pidx,
+                'transaction_id' => $khalti['pidx'],
                 'amount' => $order->total,
                 'status' => 'pending',
+                'provider_response' => $khalti,
             ]);
 
-            return redirect()->away("https://test-pay.khalti.com/?pidx={$pidx}");
+            return redirect()->away($khalti['payment_url']);
         } catch (\Exception $e) {
-            return back()->with('error', 'Could not initiate Khalti payment.');
+            report($e);
+
+            // Not back(): that is the checkout page, whose cart is already empty.
+            return redirect()->route('orders.show', $order)
+                ->with('error', 'Could not start the Khalti payment. Please try again.');
         }
     }
 
@@ -120,17 +144,17 @@ class PaymentController extends Controller
         $pidx = $request->get('pidx');
         $transactionId = $request->get('transaction_id'); // khalti provided tx id
 
-        if (!$pidx) {
+        if (! $pidx) {
             return redirect()->route('orders.index')->with('error', 'Invalid Khalti response.');
         }
 
         $payment = Payment::where('transaction_id', $pidx)->where('provider', 'khalti')->first();
-        if (!$payment) {
+        if (! $payment) {
             return redirect()->route('orders.index')->with('error', 'Payment record not found.');
         }
 
         // A callback may only settle the logged-in user's own order.
-        if (!$this->ownsPayment($payment)) {
+        if (! $this->ownsPayment($payment)) {
             return redirect()->route('orders.index')->with('error', 'Payment verification failed.');
         }
 
@@ -140,23 +164,10 @@ class PaymentController extends Controller
         $amountMatches = $lookup !== null
             && isset($lookup['total_amount'])
             && is_numeric($lookup['total_amount'])
-            && (int) $lookup['total_amount'] === $this->toPaisa($payment->amount);
+            && (int) $lookup['total_amount'] === $this->paymentService->toPaisa($payment->amount);
 
         if ($amountMatches) {
-            if ($payment->status !== 'completed') {
-                $payment->update([
-                    'status' => 'completed',
-                    'provider_response' => $request->all(),
-                    'verified_at' => now(),
-                ]);
-
-                $payment->order->update([
-                    'payment_status' => 'paid',
-                ]);
-            }
-
-            return redirect()->route('orders.show', ['order' => $payment->order_id, 'paid' => 1])
-                ->with('success', 'Payment successful!');
+            return $this->paymentCompleted($this->paymentService->completePayment($payment, $request->all()));
         }
 
         // Never downgrade a payment that was already verified.
@@ -166,6 +177,33 @@ class PaymentController extends Controller
 
         return redirect()->route('orders.show', ['order' => $payment->order_id, 'failed' => 1])
             ->with('error', 'Payment verification failed.');
+    }
+
+    private function paymentCompleted(Order $order): RedirectResponse
+    {
+        if ($order->payment_status === 'refund_due') {
+            return redirect()->route('orders.show', $order)
+                ->with('error', 'Your payment arrived after this order was cancelled. We have recorded it for a refund.');
+        }
+
+        return redirect()->route('orders.show', ['order' => $order->id, 'paid' => 1])
+            ->with('success', 'Payment successful!');
+    }
+
+    /**
+     * Only the owner may start a payment (403), and only for an unpaid,
+     * uncancelled order that was placed with this gateway.
+     */
+    private function blockUnlessPayable(Order $order, string $provider): ?RedirectResponse
+    {
+        abort_unless((int) $order->user_id === (int) auth()->id(), 403);
+
+        if ($order->payment_method === $provider && $order->awaitsOnlinePayment()) {
+            return null;
+        }
+
+        return redirect()->route('orders.show', $order)
+            ->with('error', 'This order cannot be paid with the selected method.');
     }
 
     /**
@@ -180,23 +218,5 @@ class PaymentController extends Controller
         return $order !== null
             && auth()->check()
             && (int) $order->user_id === (int) auth()->id();
-    }
-
-    /**
-     * Convert a rupee amount (e.g. "1,150.0" or 1150) to integer paisa, so
-     * amounts are compared exactly at 2-decimal precision. Returns null for
-     * anything that is not a number, which never equals a stored amount.
-     */
-    private function toPaisa(mixed $amount): ?int
-    {
-        if (is_string($amount)) {
-            $amount = str_replace(',', '', trim($amount));
-        }
-
-        if (!is_numeric($amount)) {
-            return null;
-        }
-
-        return (int) round(((float) $amount) * 100);
     }
 }

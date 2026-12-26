@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Actions are pinned to commit SHAs; the comment names the tag each SHA had.
+jobs:
+  tests-sqlite:
+    name: Tests (SQLite) and code style
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.3'
+          extensions: gd, intl, pdo_sqlite, bcmath, zip
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env && php artisan key:generate
+      - name: Pint
+        run: vendor/bin/pint --test
+      - run: php artisan test
+
+  tests-postgres:
+    name: Tests (PostgreSQL 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: grocerease_test
+          POSTGRES_USER: grocerease
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U grocerease -d grocerease_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    # Real environment variables win over the SQLite defaults in phpunit.xml.
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: grocerease_test
+      DB_USERNAME: grocerease
+      DB_PASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.3'
+          extensions: gd, intl, pdo_pgsql, bcmath, zip
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env && php artisan key:generate
+      - run: php artisan test
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: docker build -t grocerease:ci .
+      - name: Start the image in demo mode
+        run: |
+          docker run -d --name demo --memory 512m -p 8000:8000 \
+            -e APP_DEMO=true \
+            -e APP_KEY="base64:$(openssl rand -base64 32)" \
+            -e APP_URL=http://localhost:8000 \
+            -e DEMO_CUSTOMER_EMAIL=demo@example.com \
+            -e DEMO_CUSTOMER_PASSWORD="$(openssl rand -hex 12)" \
+            -e ESEWA_SECRET_KEY="$(sed -n 's/^ESEWA_SECRET_KEY=//p' .env.example)" \
+            grocerease:ci
+          curl --silent --show-error --fail --retry 30 --retry-delay 2 --retry-all-errors --output /dev/null http://localhost:8000/up
+          curl --silent --show-error --fail http://localhost:8000/ | grep -q 'sandbox payments only'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:8000/admin)" = 404
+      - if: failure()
+        run: docker logs demo
+
+  audit:
+    name: Dependency audit (informational)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - run: composer audit --locked
+        continue-on-error: true
+      - run: npm audit --audit-level=high
+        continue-on-error: true

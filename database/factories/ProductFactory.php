@@ -18,7 +18,7 @@ class ProductFactory extends Factory
 
         return [
             'title' => ucwords($title),
-            'slug' => Str::slug($title) . '-' . $this->faker->unique()->numberBetween(1, 9999),
+            'slug' => Str::slug($title).'-'.$this->faker->unique()->numberBetween(1, 9999),
             'description' => $this->faker->sentence(),
             'keywords' => $this->faker->words(5, true),
             'price' => $this->faker->randomFloat(2, 50, 2000),

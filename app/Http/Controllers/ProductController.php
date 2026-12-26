@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\ProductService;
-use App\Models\Category;
 use App\Models\Brand;
+use App\Models\Category;
 use App\Models\Product;
+use App\Services\ProductService;
 use Illuminate\Http\Request;
 
 class ProductController extends Controller
@@ -29,7 +29,7 @@ class ProductController extends Controller
     public function show(string $slug)
     {
         $product = $this->productService->getProductBySlug($slug);
-        
+
         $relatedProducts = Product::where('category_id', $product->category_id)
             ->where('id', '!=', $product->id)
             ->where('status', 'active')
@@ -43,7 +43,7 @@ class ProductController extends Controller
     public function search(Request $request)
     {
         $request->validate([
-            'q' => 'required|string|min:2'
+            'q' => 'required|string|min:2',
         ]);
 
         $query = $request->input('q');

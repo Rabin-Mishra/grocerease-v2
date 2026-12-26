@@ -27,7 +27,7 @@
                                     <tr>
                                         <td class="ps-4">
                                             <div class="d-flex align-items-center">
-                                                <img src="{{ optional($item->product->primaryImage)->image_url ?? asset('images/placeholder.png') }}" class="rounded me-3 border bg-white p-1" style="width: 60px; height: 60px; object-fit: contain;" alt="{{ $item->product->title ?? 'Product' }}">
+                                                <img src="{{ optional($item->product->primaryImage)->image_url ?? asset('images/placeholder.jpg') }}" class="rounded me-3 border bg-white p-1" style="width: 60px; height: 60px; object-fit: contain;" alt="{{ $item->product->title ?? 'Product' }}">
                                                 <div>
                                                     <a href="{{ $item->product ? route('products.show', $item->product->slug) : '#' }}" class="text-dark text-decoration-none fw-bold">
                                                         {{ $item->product->title ?? 'Unknown Product' }}
@@ -38,7 +38,7 @@
                                                 </div>
                                             </div>
                                         </td>
-                                        <td>{{ $item->product ? $item->product->formatted_price : 'Rs. ' . number_format($item->price, 2) }}</td>
+                                        <td>{{ $item->product->formatted_price }}</td>
                                         <td>
                                             <form action="{{ route('cart.update') }}" method="POST" class="d-flex align-items-center">
                                                 @csrf
@@ -51,10 +51,10 @@
                                             </form>
                                         </td>
                                         <td class="fw-bold text-success">
-                                            Rs. {{ number_format(($item->product->price ?? $item->price) * $item->quantity, 2) }}
+                                            Rs. {{ number_format($item->product->price * $item->quantity, 2) }}
                                         </td>
                                         <td class="pe-4 text-end">
-                                            <form action="{{ route('cart.remove', $item->id) }}" method="POST" onsubmit="return confirm('Remove this item from your cart?');">
+                                            <form action="{{ route('cart.remove', $item->id) }}" method="POST" data-confirm="Remove this item from your cart?">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-sm btn-outline-danger">
@@ -82,7 +82,7 @@
                         </div>
                         
                         @php
-                            $shipping = $subtotal > 2000 ? 0 : 150;
+                            $shipping = \App\Services\OrderService::shippingFee($subtotal);
                             $total = $subtotal + $shipping;
                         @endphp
                         
@@ -99,7 +99,7 @@
                         
                         @if($shipping > 0)
                         <div class="alert alert-info py-2 small mb-4">
-                            <i class="fa-solid fa-circle-info me-1"></i> Add <strong>Rs. {{ number_format(2000 - $subtotal, 2) }}</strong> more for free delivery!
+                            <i class="fa-solid fa-circle-info me-1"></i> Add <strong>Rs. {{ number_format(config('shop.free_shipping_threshold') - $subtotal, 2) }}</strong> more for free delivery!
                         </div>
                         @else
                         <div class="alert alert-success py-2 small mb-4">

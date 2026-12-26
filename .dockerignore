@@ -20,3 +20,10 @@ terraform
 *.md
 *.zip
 .phpunit.result.cache
+.claude
+.github
+docs
+database/*.sqlite
+database/*.sqlite-journal
+public/storage
+public/build

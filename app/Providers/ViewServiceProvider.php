@@ -2,10 +2,10 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\View;
-use Illuminate\Support\Facades\Auth;
 use App\Services\CartService;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
 
 class ViewServiceProvider extends ServiceProvider
 {
@@ -31,7 +31,7 @@ class ViewServiceProvider extends ServiceProvider
             }
 
             $view->with('cartCount', $cartCount)
-                 ->with('authUser', Auth::user());
+                ->with('authUser', Auth::user());
         });
     }
 }
