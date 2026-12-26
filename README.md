@@ -137,6 +137,9 @@ php artisan migrate --seed  # if the seed passwords are empty, the seeder prints
 npm install && npm run build
 php artisan serve           # http://localhost:8000
 ```
+### ☁️ Infrastructure as code (reference)
+
+`terraform/` (VPC, EC2, RDS PostgreSQL, S3) and `ansible/` (server hardening, Docker setup, deploy playbook) describe a production-style AWS setup. They are a reference design and are **not** used by the live demo, which runs as a single container on SnapDeploy (see [DEPLOY.md](DEPLOY.md)).
 
 **With Docker Compose** (development stack: app, Redis, Mailpit):
 ```bash
