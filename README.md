@@ -6,11 +6,11 @@ Welcome to **GrocerEase v2**, a modern, secure, and production-grade rewrite of 
 
 ## 🌐 Live demo
 
-**URL:** _not deployed yet; add the address here after following [DEPLOY.md](DEPLOY.md)_
+**URL:** **https://grocerease-92e7a.containers.snapdeploy.app**
 
-The first page can take around half a minute if the demo was asleep.
+Hosted on SnapDeploy's free tier (Docker container, ARM64, 512 MB). The demo sleeps after 15 minutes without visitors, so the first page can take up to a minute to load.
 
-- **Try:** browse and search, add items to the cart as a guest, press **Use demo customer account** on the login page (the cart is kept), check out, and pay in the eSewa sandbox (or Khalti's, when configured). Cancel a payment and use **Pay now** on the order page to retry.
+- **Try:** browse and search, add items to the cart as a guest, press **Use demo customer account** on the login page (the cart is kept), check out, and pay in the eSewa sandbox (the payment page links to eSewa's official test credentials). (Khalti is supported in the code but not enabled on the live demo.) Cancel a payment and use **Pay now** on the order page to retry.
 - **Disabled:** the whole admin area (`/admin` answers 404), real payments, and e-mail.
 - **Data resets** on every restart, including after the demo has been asleep. All visitors share the demo account, so please don't enter real personal details.
 
@@ -142,7 +142,7 @@ php artisan serve           # http://localhost:8000
 ```bash
 docker compose -f docker-compose.dev.yml up --build   # http://localhost:8000
 ```
-The production-style `docker-compose.yml` (app, PostgreSQL, Redis) also exists and requires `APP_KEY` and database variables to be set. See [DEPLOY.md](DEPLOY.md) for that and for the free Koyeb demo.
+The production-style `docker-compose.yml` (app, PostgreSQL, Redis) also exists and requires `APP_KEY` and database variables to be set. See [DEPLOY.md](DEPLOY.md) for that and for the free demo deployment.
 
 **Tests**:
 ```bash
